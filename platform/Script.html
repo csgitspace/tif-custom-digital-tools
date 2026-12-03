@@ -265,8 +265,7 @@ function viewHome() {
 
   const news = h('div', { class: 'card' }, h('h2', {}, 'Announcements'),
     boot.announcements.length
-      ? boot.announcements.map(a => h('div', { class: 'announcement' },
-          h('h3', {}, a.title), h('small', {}, fmtDate(a.createdAt)), a.body ? h('p', {}, a.body) : ''))
+      ? boot.announcements.map(a => announcementView(a))
       : h('p', { class: 'muted' }, 'Nothing new yet.'));
 
   const help = h('div', { class: 'card' }, h('h2', {}, 'Need help?'),
@@ -723,10 +722,20 @@ function adminQuestions(data) {
   }));
 }
 
+// An announcement: title, date, message, and its optional link as a button.
+function announcementView(a, extra) {
+  return h('div', { class: 'announcement' },
+    h('h3', {}, a.title), h('small', {}, fmtDate(a.createdAt)), a.body ? h('p', {}, a.body) : '',
+    a.link ? h('a', { class: 'btn small ann-link', href: a.link, target: '_blank', rel: 'noopener' }, (a.linkText || 'Open the link') + ' →') : '',
+    extra || '');
+}
+
 function adminAnnouncements(data) {
   const subscribers = data.people.filter(p => p.emailUpdates).length;
   const title = h('input', { type: 'text', id: 'ann-title', maxlength: 120, placeholder: 'e.g., Module 2 is open!' });
   const body = h('textarea', { id: 'ann-body', placeholder: 'Optional details' });
+  const link = h('input', { type: 'url', id: 'ann-link', maxlength: 2000, placeholder: 'https://… (optional)' });
+  const linkText = h('input', { type: 'text', id: 'ann-link-text', maxlength: 60, placeholder: 'e.g., See the demo' });
   const sendEmail = h('input', { type: 'checkbox', id: 'ann-email', style: 'width:18px;height:18px;accent-color:var(--brand)' });
   sendEmail.checked = subscribers > 0;
   const err = h('p', { class: 'form-error' });
@@ -736,15 +745,15 @@ function adminAnnouncements(data) {
   const draw = () => list.replaceChildren(...(boot.announcements.length ? boot.announcements.map(a => {
     const del = h('button', { class: 'btn small danger' }, 'Delete');
     del.addEventListener('click', () => { if (confirm('Delete this announcement?')) busy(del, null, async () => { boot.announcements = await run('deleteAnnouncement', a.id); draw(); }); });
-    return h('div', { class: 'announcement' }, h('h3', {}, a.title), h('small', {}, fmtDate(a.createdAt)), a.body ? h('p', {}, a.body) : '', h('div', { style: 'margin-top:6px' }, del));
+    return announcementView(a, h('div', { style: 'margin-top:6px' }, del));
   }) : [h('p', { class: 'muted' }, 'No announcements yet.')]));
   post.addEventListener('click', () => {
     if (sendEmail.checked && !confirm('Post this and email it to ' + subscribers + ' participant' + (subscribers === 1 ? '' : 's') + '?')) return;
     sent.textContent = '';
     busy(post, err, async () => {
-      const res = await run('postAnnouncement', title.value, body.value, sendEmail.checked);
+      const res = await run('postAnnouncement', title.value, body.value, sendEmail.checked, link.value, linkText.value);
       boot.announcements = res.announcements;
-      title.value = ''; body.value = ''; draw();
+      title.value = ''; body.value = ''; link.value = ''; linkText.value = ''; draw();
       sent.textContent = res.emailed ? '✓ Posted and emailed to ' + res.emailed + ' participant' + (res.emailed === 1 ? '' : 's') + '.' : '✓ Posted.';
     });
   });
@@ -753,6 +762,10 @@ function adminAnnouncements(data) {
     h('div', { class: 'card' }, h('h2', {}, 'New announcement'), h('p', { class: 'muted small', style: 'margin-top:0' }, 'Shows on everyone’s home page.'),
       h('label', { class: 'field', for: title.id }, h('span', {}, 'Title'), title),
       h('label', { class: 'field', for: body.id }, h('span', {}, 'Message'), body),
+      h('div', { class: 'ann-link-fields' },
+        h('label', { class: 'field', for: link.id }, h('span', {}, 'Link (optional)'), link),
+        h('label', { class: 'field', for: linkText.id }, h('span', {}, 'Button text'), linkText)),
+      h('p', { class: 'small muted', style: 'margin:-4px 0 12px' }, 'Paste long web addresses here instead of in the message. They show as a button.'),
       h('label', { for: sendEmail.id, style: 'display:flex;gap:10px;align-items:center;margin:0 0 14px;font-size:15px' }, sendEmail,
         'Also email it to the ' + subscribers + ' participant' + (subscribers === 1 ? '' : 's') + ' who signed up for updates'),
       post, sent, err),

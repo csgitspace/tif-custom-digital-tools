@@ -44,7 +44,8 @@ const TABS = {
   Progress: ['email', 'module', 'status', 'steps', 'projectUrl', 'startedAt', 'completedAt', 'updatedAt'],
   Questions: ['id', 'module', 'email', 'question', 'askedAt', 'reply', 'repliedAt', 'status'],
   Posts: ['id', 'parentId', 'module', 'email', 'title', 'body', 'createdAt', 'hidden'],
-  Announcements: ['id', 'title', 'body', 'createdAt'],
+  // link and linkText: an optional button under the announcement (so long web addresses don't break the layout).
+  Announcements: ['id', 'title', 'body', 'createdAt', 'link', 'linkText'],
   Settings: ['key', 'value']
 };
 
@@ -270,14 +271,16 @@ function modules_(admin, progress) {
 // Brings a Sheet that was set up by an earlier version of the course up to date.
 // Each change only happens if it's still needed, so your own edits are never overwritten.
 function updateCourseSheet_() {
-  const people = table_('People');
-  const missingPeople = TABS.People.filter(function (h) { return people.headers.indexOf(h) < 0; });
-  if (missingPeople.length) {
-    withLock_(function () {
-      people.sh.getRange(1, people.headers.length + 1, 1, missingPeople.length)
-        .setValues([missingPeople]).setFontWeight('bold');
-    });
-  }
+  // Adds any columns a tab is missing (People: email settings; Announcements: the optional link).
+  ['People', 'Announcements'].forEach(function (name) {
+    const tab = table_(name);
+    const missing = TABS[name].filter(function (h) { return tab.headers.indexOf(h) < 0; });
+    if (missing.length) {
+      withLock_(function () {
+        tab.sh.getRange(1, tab.headers.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+      });
+    }
+  });
 
   // December 2026: the lessons are written, so each module gets its step count.
   // Only a count that is still 0 (the starting value) changes; one you set yourself is kept.
@@ -328,7 +331,10 @@ function announcements_() {
   return table_('Announcements').rows
     .sort(function (a, b) { return a.createdAt < b.createdAt ? 1 : -1; })
     .slice(0, 5)
-    .map(function (a) { return { id: a.id, title: a.title, body: a.body, createdAt: a.createdAt }; });
+    .map(function (a) {
+      return { id: a.id, title: a.title, body: a.body, createdAt: a.createdAt,
+               link: String(a.link || ''), linkText: String(a.linkText || '') };
+    });
 }
 
 function progressView_(p) {
@@ -699,15 +705,21 @@ function answerQuestion(id, replyText) {
 }
 
 // Posts an announcement on everyone's home page and, if asked, emails it to everyone who opted in.
-function postAnnouncement(title, body, sendEmail) {
+// link (optional) shows as a button under the message; linkText is the button's words.
+function postAnnouncement(title, body, sendEmail, link, linkText) {
   requireAdmin_();
   const cleanTitle = clean_(title, 120);
   const cleanBody = clean_(body, 2000);
+  const cleanLink = String(link || '').trim().substring(0, 2000);
+  const cleanLinkText = clean_(linkText, 60);
   if (!cleanTitle) throw new Error('Please add a title.');
+  if (cleanLink && !/^https?:\/\/\S+$/i.test(cleanLink)) throw new Error('The link must be a web address starting with https://');
   withLock_(function () {
-    append_(table_('Announcements'), { id: newId_(), title: cleanTitle, body: cleanBody, createdAt: now_() });
+    append_(table_('Announcements'), { id: newId_(), title: cleanTitle, body: cleanBody, createdAt: now_(),
+                                       link: cleanLink, linkText: cleanLink ? cleanLinkText : '' });
   });
-  const emailed = sendEmail ? emailParticipants_(cleanTitle, cleanBody) : 0;
+  const emailBody = cleanBody + (cleanLink ? (cleanBody ? '\n\n' : '') + (cleanLinkText || 'Link') + ': ' + cleanLink : '');
+  const emailed = sendEmail ? emailParticipants_(cleanTitle, emailBody) : 0;
   return { announcements: announcements_(), emailed: emailed };
 }
 

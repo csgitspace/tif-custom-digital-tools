@@ -97,7 +97,11 @@
 
   .announcement { border-left: 4px solid var(--brand); padding: 4px 0 4px 12px; margin-bottom: 14px; }
   .announcement h3 { margin: 0; font-size: 15px; }
+  .announcement { overflow-wrap: anywhere; }   /* a long web address in the message wraps instead of spilling out */
   .announcement p { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; }
+  .announcement .ann-link { margin-top: 8px; min-height: 36px; padding: 6px 14px; white-space: normal; text-align: center; }
+  .ann-link-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+  @media (max-width: 640px) { .ann-link-fields { grid-template-columns: minmax(0, 1fr); } }
   .announcement small { color: var(--grey); }
 
   /* ---------- Module page ---------- */
