@@ -1,0 +1,201 @@
+<!-- Module 3 lesson. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 3</div>
+  <h1>A Classroom Picker Wheel</h1>
+  <p class="lead">Build a spinning name picker for your interactive panel. It reads your class lists from a Google Sheet, with a tab for each class, and lands on a name at random in front of the whole class.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>A brand-new project</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: Three new ideas</b><small>About 4 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your wheel</b><small>About 11 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>A picker wheel you open on your interactive panel. Choose a class, tap Spin, and the wheel slows down and lands on a name. Turn on "Remove after picking" so everyone gets a turn before anyone is picked twice. It's a brand-new project, start to finish, using everything from Modules 1 and 2, and you can use it tomorrow.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the class Sheet">
+      <div class="frame-bar"><span>Picker Wheel Classes</span><span>your Sheet</span></div>
+      <div class="sheet-wrap">
+        <table class="sheet" style="min-width:0">
+          <thead><tr><th class="rn"></th><th>A</th></tr></thead>
+          <tbody>
+            <tr><td class="rn">1</td><td><b>Name</b></td></tr>
+            <tr><td class="rn">2</td><td>Sam</td></tr>
+            <tr><td class="rn">3</td><td>Riley</td></tr>
+            <tr><td class="rn">4</td><td>Jordan</td></tr>
+            <tr><td class="rn">5</td><td>Avery</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="frame-bar" style="border-top:1px solid var(--line);border-bottom:0"><span>Period 1 · Period 2 · <b>Period 3</b></span><span>one tab per class</span></div>
+    </div>
+    <div class="frame" aria-label="Preview of the picker wheel">
+      <div class="frame-bar"><span>Index.html</span><span>on your interactive panel</span></div>
+      <div class="mock-form" style="justify-items:center;text-align:center">
+        <div>Class: <b>Period 3</b> · ☑ Remove after picking</div>
+        <div class="t" style="font-size:1.5em">Jordan!</div>
+        <div aria-hidden="true" style="width:150px;height:150px;border-radius:50%;background:conic-gradient(#1a73e8 0 25%,#e8710a 0 50%,#188038 0 75%,#a142f4 0)"></div>
+        <div class="btn" style="justify-self:center">Spin</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample names for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: Three new ideas</h2><span class="time">About 4 minutes</span></div>
+
+  <h3>1. One tab for each class</h3>
+  <p>In Module 2, Code.gs read one tab. Now it reads the <em>list of tabs</em> first, and the tab names become your class menu. Then it reads the names from column A of each tab.</p>
+  <p>That means you change your rosters in the Sheet, not in the code. Add a new student, reload the page, and they're on the wheel. No new code and no new version.</p>
+
+  <h3>2. The spinning happens in the face</h3>
+  <div class="files">
+    <div class="file">
+      <div class="name">Code.gs</div>
+      <div class="role">Hands over the names</div>
+      <p>It runs on Google's servers. Its only job this time is to read your class lists and send them to the page, once, when it opens.</p>
+    </div>
+    <div class="file">
+      <div class="name">Index.html</div>
+      <div class="role">Does everything you see</div>
+      <p>It runs in your browser, so it can draw the wheel, spin it, slow it down and show the winner instantly, without waiting on Google.</p>
+    </div>
+  </div>
+  <p><strong>Rule of thumb:</strong> anything that moves or reacts instantly belongs in Index.html. Anything that touches your Sheet, email or calendar belongs in Code.gs.</p>
+
+  <h3>3. Choose who can open it</h3>
+  <p>When you deploy, "Who has access" decides who can open your link. Pick the smallest group that needs it.</p>
+  <div class="sheet-wrap">
+    <table class="sheet">
+      <thead><tr><th>Who uses the tool</th><th>Example</th><th>Who has access</th></tr></thead>
+      <tbody>
+        <tr><td>Students, on their own devices</td><td>Module 1 form</td><td>Anyone within your district</td></tr>
+        <tr><td>Only you, on your interactive panel</td><td>Picker wheel</td><td><b>Only myself</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Your class lists are student information. With <strong>Only myself</strong>, nobody else can open the wheel, even if they get the link.</p>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your wheel</h2><span class="time">About 11 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Set up your class Sheet</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> and name the new Sheet <strong>Picker Wheel Classes</strong>.</li>
+        <li>Double-click the <strong>Sheet1</strong> tab at the bottom and rename it with a class name, like <strong>Period 3</strong>.</li>
+        <li>Type <strong>Name</strong> in cell A1. Then put one student per row below it, starting in A2.</li>
+        <li>Click the <strong>+</strong> at the bottom left to add a tab for each of your other classes, set up the same way.</li>
+      </ol>
+      <p>First names are enough. You can copy and paste them from your roster. The Sheet stays private in your Drive.</p>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Open Apps Script from your Sheet</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>Choose <span class="path">Extensions › Apps Script</span>, just like Module 1.</li>
+        <li>Rename the project <strong>Picker Wheel</strong>.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Ask Gemini for the wheel</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> with your district Google account and start a new chat.</li>
+        <li>Copy the prompt below, paste it into Gemini, and send it.</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt">Copy</button>
+        <pre id="prompt">{{PROMPT}}</pre>
+      </div>
+      <p><strong>Want it in your district's colors?</strong> Before you send, add the prompt from your District Brand Kit page to the end.</p>
+      <div class="note"><b>Describe the tool, not your students.</b> The prompt says how your Sheet is laid out. Never paste your class lists into Gemini. The code reads them from your Sheet.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Paste the two files into Apps Script</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <ol>
+        <li>Paste Gemini's <code>Code.gs</code> over the starter code in <code>Code.gs</code>.</li>
+        <li>Click <strong>+</strong> next to <strong>Files</strong>, choose <strong>HTML</strong>, and name it <strong>Index</strong>.</li>
+        <li>Paste Gemini's <code>Index.html</code> over the starter code, then save with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Deploy it for "Only myself"</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>Click <strong>Deploy</strong>, then <strong>New deployment</strong>. This is a new project, so it needs a new deployment.</li>
+        <li>Click the gear icon and choose <strong>Web app</strong>, then fill in the settings:</li>
+      </ol>
+      <dl class="settings">
+        <dt>Description</dt><dd>Version 1</dd>
+        <dt>Execute as</dt><dd>Me (your email)</dd>
+        <dt>Who has access</dt><dd>Only myself</dd>
+      </dl>
+      <ol start="3">
+        <li>Click <strong>Deploy</strong>, then <strong>Authorize access</strong> and <strong>Allow</strong>.</li>
+        <li>Copy the <strong>Web app URL</strong>.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Try it on your interactive panel</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ul>
+        <li>Open your link, choose a class, and tap <strong>Spin</strong>. The wheel should land on a name.</li>
+        <li>Switch classes. The names on the wheel should change.</li>
+        <li>Turn on <strong>Remove after picking</strong> and spin a few times. Each picked name should come off the wheel.</li>
+        <li>Press <kbd>F11</kbd> to go full screen, and bookmark the link so it's one tap away at the start of class.</li>
+      </ul>
+      <p><strong>New student?</strong> Add their name in the Sheet and reload the page. You don't need to redeploy, because the code didn't change.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym">The class menu is empty</div><div class="fix">Make sure you opened Apps Script from <em>inside</em> your class Sheet, and that each tab has names in column A starting in row 2.</div></div>
+    <div class="snag"><div class="sym">"Name" shows up on the wheel</div><div class="fix">The code isn't skipping the header. Tell Gemini: "Row 1 is a header. Start reading names in row 2."</div></div>
+    <div class="snag"><div class="sym">A new student is missing</div><div class="fix">Reload the page. The wheel reads your Sheet when it opens.</div></div>
+    <div class="snag"><div class="sym">The wheel stops, but the name shown doesn't match the pointer</div><div class="fix">Tell Gemini exactly that, and paste your Index.html. It's a math mix-up in the spin, and Gemini can fix it.</div></div>
+    <div class="snag"><div class="sym">A colleague can't open it</div><div class="fix">That's expected with "Only myself." Share the lesson instead so they can build their own.</div></div>
+    <div class="snag"><div class="sym">Any other error message</div><div class="fix">Copy the whole message into Gemini with "I got this error in my Apps Script project. How do I fix it?" and paste in the file it mentions.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here's a working version of both files. Paste each one into the matching file in Apps Script, save, and deploy.</p>
+      <div class="code">
+        <span class="label">Code.gs</span>
+        <button class="copy" type="button" data-copy="ref-code">Copy</button>
+        <pre id="ref-code">{{CODE_GS}}</pre>
+      </div>
+      <div class="code">
+        <span class="label">Index.html</span>
+        <button class="copy" type="button" data-copy="ref-index">Copy</button>
+        <pre id="ref-index">{{INDEX_HTML}}</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>The wheel spins and lands on a name.</li>
+    <li>Switching classes changes the names on the wheel.</li>
+    <li>It's deployed with "Who has access" set to Only myself.</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Ask Gemini to add a drumroll sound while the wheel spins, or confetti when it stops. Paste your current Index.html with the request, then deploy a new version (Deploy › Manage deployments › pencil › New version).</p>
+  <p>Share a screenshot of your wheel on the discussion board. Up next in Module 4: a custom timer for the unit you're teaching.</p>
+</section>
+<!-- LESSON:END -->

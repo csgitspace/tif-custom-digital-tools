@@ -1,0 +1,1574 @@
+<title>Classroom Scavenger Hunt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, with a lesson map up top and numbered build steps that can be ticked off. */
+:root {
+  /* district colors */
+  --paper: #F5F8FB;
+  --surface: #ffffff;
+  --ink: #13213A;
+  --muted: #5A6472;
+  --line: #D7E2EE;
+  --accent: #1E4D8C;
+  --accent-ink: #ffffff;
+  --accent-soft: #EAF1F8;
+  --note-bg: #fff6e0;
+  --note-line: #e8c977;
+  --note-ink: #5c4300;
+  --code-bg: #0E1F35;
+  --code-fg: #E8F0F8;
+  --code-dim: #7FB2DA;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+    --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+    --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+    --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+  --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+  --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+  --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.6; padding-inline: 16px; padding-block: 0 64px; }
+.page { max-width: 760px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, kbd { font-family: var(--f-mono); font-size: 0.88em; }
+:not(pre) > code, kbd { background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; }
+kbd { border: 1px solid var(--line); background: var(--surface); }
+strong { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.eyebrow { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+/* Header */
+header { display: grid; gap: 14px; padding-block: 48px 28px; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.92rem; color: var(--muted); }
+.meta span::before { content: "•"; margin-right: 8px; color: var(--accent); }
+.meta span:first-child::before { content: none; }
+
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-block: 8px 8px; }
+.map a { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.map a:hover { border-color: var(--accent); }
+.map b { font-family: var(--f-display); font-size: 1.05rem; }
+.map small { color: var(--muted); font-size: 0.88rem; }
+
+section { display: grid; gap: 18px; padding-block: 36px; border-top: 1px solid var(--line); }
+section > p, .prose { max-width: 66ch; }
+.part { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.part .time { font-size: 0.9rem; color: var(--muted); }
+
+/* Preview of the finished tool */
+.preview { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+@media (max-width: 640px) { .preview { grid-template-columns: minmax(0, 1fr); } }
+.frame { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; min-width: 0; }
+.frame-bar { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); padding: 7px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.mock-form { padding: 16px; display: grid; gap: 8px; font-size: 0.88rem; }
+.mock-form .t { font-family: var(--f-display); font-weight: 800; font-size: 1.1rem; }
+.mock-form .f { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--muted); font-size: 0.82rem; }
+.mock-form .f.tall { height: 46px; }
+.mock-form .btn { justify-self: start; background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 6px; padding: 5px 14px; margin-top: 4px; }
+.sheet-wrap { overflow-x: auto; }
+.sheet { border-collapse: collapse; font-size: 0.8rem; width: 100%; min-width: 380px; font-variant-numeric: tabular-nums; }
+.sheet th, .sheet td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; white-space: nowrap; }
+.sheet thead th { background: var(--accent-soft); font-weight: 700; }
+.sheet .rn { color: var(--muted); background: var(--paper); text-align: center; width: 28px; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+
+/* Two files */
+.files { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.file { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.file .name { font-family: var(--f-mono); font-weight: 600; font-size: 1.05rem; color: var(--accent); }
+.file .role { font-family: var(--f-display); font-weight: 600; font-size: 1.1rem; }
+.file p { color: var(--muted); font-size: 0.97rem; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.92rem; }
+.flow .node { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; }
+.flow .node code { background: none; padding: 0; }
+.flow .arrow { color: var(--accent); font-weight: 700; }
+.flow .bridge { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); }
+
+/* Why Apps Script */
+.whys { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 28px; }
+.why { display: grid; gap: 6px; border-top: 3px solid var(--accent); padding-top: 12px; }
+.why p { color: var(--muted); font-size: 0.97rem; }
+
+/* Recipe */
+.recipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; counter-reset: r; }
+.recipe li { counter-increment: r; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; font-size: 0.93rem; }
+.recipe li::before { content: counter(r); font-family: var(--f-display); font-weight: 800; font-size: 1.4rem; color: var(--accent); line-height: 1; }
+.recipe b { font-weight: 700; }
+
+/* Build steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.step { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px; display: grid; gap: 12px; min-width: 0; }
+.step.done { border-color: var(--accent); }
+.step-head { display: flex; align-items: center; gap: 12px; }
+.step-num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--f-display); font-weight: 800; }
+.step.done .step-num { background: var(--accent); color: var(--accent-ink); }
+.step-head h3 { flex: 1; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.step ol, .step ul { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.step p { max-width: 66ch; }
+.path { font-family: var(--f-mono); font-size: 0.86rem; background: var(--accent-soft); padding: 2px 8px; border-radius: 4px; }
+
+.note { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
+.note b { font-weight: 700; }
+
+/* Code + prompt blocks */
+.code { position: relative; min-width: 0; }
+.code pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 10px; padding: 16px; padding-top: 40px; overflow-x: auto; font-family: var(--f-mono); font-size: 0.82rem; line-height: 1.55; }
+.code .label { position: absolute; top: 10px; left: 16px; font-family: var(--f-mono); font-size: 0.75rem; color: var(--code-dim); }
+.code.prompt pre { white-space: pre-wrap; font-size: 0.86rem; }
+.copy { position: absolute; top: 7px; right: 8px; font: 600 0.8rem var(--f-body); background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+
+/* Settings table */
+.settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 0.95rem; }
+.settings dt { color: var(--muted); }
+.settings dd { margin: 0; font-weight: 700; }
+
+/* Troubleshooting */
+.snags { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.snag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 4px 20px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.snag:first-child { border-top: 0; }
+.snag .sym { font-weight: 700; }
+.snag .fix { color: var(--muted); font-size: 0.96rem; }
+@media (max-width: 600px) { .snag { grid-template-columns: minmax(0, 1fr); } }
+
+details { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+details summary { cursor: pointer; padding: 14px 18px; font-weight: 700; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .inside { padding: 16px; display: grid; gap: 14px; }
+
+.done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.done-list li { display: flex; gap: 10px; align-items: baseline; }
+.done-list li::before { content: "✓"; color: var(--accent); font-weight: 700; }
+
+footer { padding-top: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .step, .map a { transition: border-color .15s; }
+}
+</style>
+
+<div class="page">
+<!-- Module 5 lesson. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 5 · Final module</div>
+  <h1>Classroom Scavenger Hunt</h1>
+  <p class="lead">Build a team scavenger hunt game with a live leaderboard for your interactive panel, and learn how a bigger app is organized into several files, each with one job.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>A brand-new project with five files</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: Five new ideas</b><small>About 6 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your game</b><small>About 10 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>Hide code-word cards around your room. Teams join on their devices, read a clue, find the card, and type its code word to unlock the next clue. Your interactive panel shows the race live. It's a great review-day activity: the clues can be about your content, and the code word can be the answer to a question instead of a hidden card.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the student page">
+      <div class="frame-bar"><span>Player.html</span><span>students' devices</span></div>
+      <div class="mock-form">
+        <div><b>Team Comets</b> · Clue 3 of 6</div>
+        <div class="t">I have hands but I can't clap. Find me on the wall.</div>
+        <div class="f">Type code word…</div>
+        <div style="display:flex;gap:8px"><span class="btn" style="margin:0">Submit Answer</span><span class="btn" style="margin:0;background:none;color:var(--brand, #1E4D8C);border:1.5px solid var(--brand, #1E4D8C)">Show Hint (−2 pts)</span></div>
+      </div>
+    </div>
+    <div class="frame" aria-label="Preview of the leaderboard">
+      <div class="frame-bar"><span>Host.html</span><span>your interactive panel</span></div>
+      <div class="mock-form">
+        <div class="t">Leaderboard</div>
+        <div style="display:grid;grid-template-columns:70px 1fr 28px;gap:6px 8px;align-items:center">
+          <b>Comets</b><span style="height:14px;width:100%;background:#188038;border-radius:99px"></span><b>50</b>
+          <b>Rockets</b><span style="height:14px;width:60%;background:var(--brand, #1E4D8C);border-radius:99px"></span><b>30</b>
+          <b>Owls</b><span style="height:14px;width:40%;background:var(--brand, #1E4D8C);border-radius:99px"></span><b>20</b>
+        </div>
+        <div class="caption">Updates by itself every 5 seconds</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample screens for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: Five new ideas</h2><span class="time">About 6 minutes</span></div>
+
+  <h3>1. Bigger apps get more files</h3>
+  <p>Up to now, every app had two files. A game with a student page, a teacher page and real rules would make those two files very long. So this time the app is split up like a binder with tabs, and each file has one job.</p>
+  <div class="whys">
+    <div class="why"><h3>Easy to find</h3><p>A scoring problem? Look in the rules file.</p></div>
+    <div class="why"><h3>Easy to share</h3><p>Two pages use one Styles file.</p></div>
+    <div class="why"><h3>Easy to change</h3><p>Ask Gemini to change just one file.</p></div>
+  </div>
+  <p>Here are the five files and their jobs:</p>
+  <div class="files">
+    <div class="file"><div class="name">Code.gs</div><div class="role">The front desk</div><p>Sends students to Player.html and you to Host.html.</p></div>
+    <div class="file"><div class="name">Game.gs</div><div class="role">The rules</div><p>Teams, clues, checking answers and keeping score.</p></div>
+    <div class="file"><div class="name">Player.html</div><div class="role">What students see</div><p>Join a team, read a clue, enter a code word.</p></div>
+    <div class="file"><div class="name">Host.html</div><div class="role">What you show</div><p>Start, reset and the live leaderboard on your interactive panel.</p></div>
+    <div class="file"><div class="name">Styles.html</div><div class="role">The look</div><p>Shared by both pages.</p></div>
+  </div>
+  <p>The two <code>.gs</code> files are one brain. Apps Script treats every <code>.gs</code> file in a project as one program, so any page can use a function from Game.gs.</p>
+
+  <h3>2. One Styles file, two pages</h3>
+  <p>Both pages start with this line, which copies Styles.html into the page as it loads:</p>
+  <div class="code"><span class="label">In Player.html and Host.html</span><pre>&lt;?!= include('Styles') ?&gt;</pre></div>
+  <p>Change a color once in Styles.html and both pages update. It's also a great place to paste your District Brand Kit. You don't need to type this line, because Gemini writes it. But if a page ever shows the words <code>include('Styles')</code> instead of styling, that's a clue the page wasn't loaded the right way (see "If something goes wrong").</p>
+
+  <h3>3. Keep the answers off the page</h3>
+  <p>Anyone can look at a web page's code with right-click › Inspect, and some students will. If the code words were in Player.html, they'd find them. Instead, the page only sends a team's guess. Game.gs checks it against your Sheet and answers "right" or "try again." Nobody can see Game.gs, so there's nothing to find. The same rule protects grades, scores, or anything else that should be fair.</p>
+
+  <h3>4. A leaderboard that updates itself</h3>
+  <div class="flow" aria-label="How the leaderboard updates">
+    <span class="node"><code>Host.html</code></span>
+    <span class="arrow">→</span><span class="bridge">every 5 seconds</span><span class="arrow">→</span>
+    <span class="node"><code>Game.gs</code></span>
+    <span class="arrow">→</span>
+    <span class="node">Teams tab</span>
+  </div>
+  <p>Every few seconds, the host page asks Game.gs for the latest scores and redraws the bars, so you never have to click refresh. Students join from the plain link. You open the link with <code>?page=host</code> on the end, or tap the <strong>Open Host Board</strong> button that only teachers see on the student page.</p>
+
+  <h3>5. Keep email addresses out of your code</h3>
+  <p>In Module 2, you typed your email into Code.gs. That works, but it has two problems. Your email travels with the code whenever you share it with a colleague or paste it into Gemini. And adding a co-teacher means editing code and deploying a new version.</p>
+  <p>This time, the teacher list lives in a <strong>Script Property</strong>: a setting saved with your project, outside the code. You add it once in Project Settings:</p>
+  <dl class="settings">
+    <dt>Property</dt><dd>TEACHER_EMAILS</dd>
+    <dt>Value</dt><dd>your.name@yourdistrict.org, coteacher@yourdistrict.org</dd>
+  </dl>
+  <p>Code.gs reads that list each time someone opens the host page. To add or remove a teacher, change the property. There's no code to edit and no new version to deploy. Use Script Properties for anything that belongs to <em>you</em> rather than the app: email addresses, a class name, or a setting you might change.</p>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your game</h2><span class="time">About 10 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Write your clues in a Sheet</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> and name it <strong>Scavenger Hunt</strong>.</li>
+        <li>Rename the first tab <strong>Clues</strong>. In row 1, type these headers: <strong>#</strong>, <strong>Clue</strong>, <strong>Code word</strong>, <strong>Points</strong>, <strong>Hint</strong>.</li>
+        <li>Add one clue per row, in the order teams should solve them. Four to six clues is a good first game.</li>
+      </ol>
+      <div class="sheet-wrap">
+        <table class="sheet">
+          <thead><tr><th>#</th><th>Clue</th><th>Code word</th><th>Points</th><th>Hint</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>I have hands but I can't clap.</td><td>TICK</td><td>10</td><td>Look up</td></tr>
+            <tr><td>2</td><td>Where finished work goes to rest</td><td>INBOX</td><td>10</td><td>Near the door</td></tr>
+            <tr><td>3</td><td>I hold the whole world but fit on a shelf</td><td>ATLAS</td><td>15</td><td>Back corner</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Print each code word on a card to hide where its clue points. The game makes its own Teams and Answers tabs the first time it runs.</p>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Ask Gemini for five files</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>In your Sheet, choose <span class="path">Extensions › Apps Script</span> and rename the project <strong>Scavenger Hunt</strong>.</li>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> with your district Google account, start a new chat, and send this prompt:</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt">Copy</button>
+        <pre id="prompt">I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu). It's a team scavenger hunt game for my classroom. Students play on their own devices, and I show a live leaderboard on my interactive panel.
+
+Use exactly these five files, each with one job:
+- Code.gs: the front desk. doGet(e) shows Player.html normally, and Host.html when the link ends with ?page=host. Use HtmlService.createTemplateFromFile for both pages, and include an include(filename) function so both pages can pull in Styles.html with &lt;?!= include('Styles') ?&gt;. Pass the web app's link to Host.html so it can show it.
+- Game.gs: the rules. Teams, clues, checking answers, and keeping score.
+- Player.html: what students see.
+- Host.html: what I show on my interactive panel.
+- Styles.html: the shared look for both pages, as a &lt;style&gt; block.
+
+Who counts as a teacher:
+- Don't put any email addresses in the code. Read the teacher list from a Script Property named TEACHER_EMAILS, which holds one or more emails separated by commas. I'll add it myself in Project Settings.
+- Put an isTeacherUser() function in Code.gs that compares the signed-in email (Session.getActiveUser().getEmail()) to that list, ignoring capitals and spaces.
+- Only show Host.html to a teacher; anyone else sees "This page is for the teacher." On Player.html, show teachers a small "Open Host Board" link to the host page.
+
+How my Sheet is set up:
+- A tab named "Clues" with a header row: #, Clue, Code word, Points, Hint. Each row below is one clue, in order.
+- The game should create two more tabs itself the first time it needs them: "Teams" (one row per team with its score, which clue it's on, whether it used a hint, and when it finished) and "Answers" (a log of every guess).
+
+How the game works:
+- A team types a team name to join. If another device types the same name (capitals don't matter), it joins the same team. Remember the team on the device so a reload keeps its place, and include a "Switch Team" link.
+- The team sees one clue at a time, with "Clue 2 of 6" and its points. They find the code word and type it in. Game.gs checks it, ignoring capitals and spaces. If it's right, add the points and show the next clue. If not, say "Try again."
+- A Hint button shows that clue's hint and costs 2 points, once per clue.
+- When a team solves every clue, show a finished screen with their score.
+- Never send code words to Player.html. Only Game.gs reads them. The page only learns "right" or "try again."
+- Every 5 seconds, Player.html checks in, so all devices on a team stay on the same clue.
+
+Host.html should:
+- Show the join link in large text, a Start/Pause button, and a Reset button that asks "Are you sure?" first. While the game is paused, teams can't answer or take hints. Reset clears the Teams and Answers tabs but keeps my clues.
+- Show a leaderboard with a bar for each team, highest score first, that updates itself every 5 seconds.
+- Every function Host.html uses in Game.gs must check isTeacherUser() first.
+
+Use LockService when changing the Sheet so two teams answering at once don't overwrite each other. Use only plain HTML, CSS, and JavaScript (no outside libraries). Make both pages big and touch-friendly. Show clear error messages.
+
+Keep the code simple and add short comments a beginner can follow. Give me each file in its own code block with its exact file name.</pre>
+      </div>
+      <p>Naming the files in the prompt keeps Gemini from inventing its own layout. Want your district's colors? Add the Brand Kit prompt to the end, and ask for it to go in Styles.html.</p>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Add all five files</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <dl class="settings">
+        <dt>Code.gs</dt><dd>Paste over the starter code that's already there</dd>
+        <dt>Game.gs</dt><dd><strong>+</strong> next to Files › <strong>Script</strong>, name it Game</dd>
+        <dt>Player.html</dt><dd><strong>+</strong> › <strong>HTML</strong>, name it Player</dd>
+        <dt>Host.html</dt><dd><strong>+</strong> › <strong>HTML</strong>, name it Host</dd>
+        <dt>Styles.html</dt><dd><strong>+</strong> › <strong>HTML</strong>, name it Styles</dd>
+      </dl>
+      <ol>
+        <li>Paste each of Gemini's code blocks into the file with the matching name, replacing any starter code.</li>
+        <li>Save, then check the file list on the left: you should see exactly these five names.</li>
+      </ol>
+      <div class="note"><b>Type the names exactly,</b> with the same capitals and no extra spaces. Apps Script adds <code>.gs</code> and <code>.html</code> for you. Almost every problem in this module is a name that doesn't match.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Add your email as a Script Property</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <ol>
+        <li>In the Apps Script editor, click the gear icon (<strong>Project Settings</strong>) on the far left.</li>
+        <li>Scroll down to <strong>Script Properties</strong> and click <strong>Add script property</strong>.</li>
+        <li>For <strong>Property</strong>, type <code>TEACHER_EMAILS</code>, all capitals, exactly as written.</li>
+        <li>For <strong>Value</strong>, type your district email. Sharing the game with a co-teacher? Add their email after a comma.</li>
+        <li>Click <strong>Save script properties</strong>.</li>
+      </ol>
+      <div class="note"><b>No email in the code.</b> If Gemini's Code.gs has an email address typed into it, ask: "Read the teacher emails from the TEACHER_EMAILS Script Property instead."</div>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Deploy for your whole school</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>Click <span class="path">Deploy › New deployment</span> and choose <strong>Web app</strong>.</li>
+        <li>Fill in the settings, then Deploy, Authorize access and Allow:</li>
+      </ol>
+      <dl class="settings">
+        <dt>Execute as</dt><dd>Me (your email)</dd>
+        <dt>Who has access</dt><dd>Anyone within your district</dd>
+      </dl>
+      <p>Students need to open it on their own devices, so this time it's not "Only myself." The answers are still safe, because they never leave Game.gs, and only you can open the host page.</p>
+      <ol start="3">
+        <li>Copy the Web app URL and open it. Because your email is in <code>TEACHER_EMAILS</code>, you'll see a <strong>Teacher Mode</strong> bar with an <strong>Open Host Board</strong> button. Students won't.</li>
+        <li>Click <strong>Open Host Board</strong> and bookmark that page. It's the same link with <code>?page=host</code> on the end.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Play a practice round</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ol>
+        <li>Open your host link. The badge should say <strong>GAME RUNNING</strong>. If it says Paused, click <strong>Start Game</strong>.</li>
+        <li>Open the plain link in two more tabs and join as two different teams.</li>
+        <li>Solve the first clue in one tab. Within a few seconds, the leaderboard should move.</li>
+        <li>Try a wrong code word and a hint, too.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s7">
+      <div class="step-head"><span class="step-num">7</span><h3>Peek at the code</h3><label class="check"><input type="checkbox" id="c7" data-step="s7"> Done</label></div>
+      <ol>
+        <li>On a player tab, right-click the page and choose <strong>Inspect</strong>.</li>
+        <li>Press <kbd>Ctrl</kbd>+<kbd>F</kbd> and search for one of your code words.</li>
+      </ol>
+      <p>It isn't there, because the answers never leave Game.gs. That's a fun one to show students after the game.</p>
+    </li>
+
+    <li class="step" id="s8">
+      <div class="step-head"><span class="step-num">8</span><h3>Reset and hide your cards</h3><label class="check"><input type="checkbox" id="c8" data-step="s8"> Done</label></div>
+      <ol>
+        <li>On the host page, click <strong>Reset Game</strong> so the real game starts from zero. Your clues stay.</li>
+        <li>Click <strong>Pause Game</strong> so no one can answer before class.</li>
+        <li>Hide your code-word cards. When class starts, show the host page on your interactive panel, let teams join, and click <strong>Start Game</strong>.</li>
+      </ol>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym">"No HTML file named Styles" (or Player, or Host)</div><div class="fix">A file name doesn't match. Rename the file to exactly what the error says.</div></div>
+    <div class="snag"><div class="sym">The page shows <code>include('Styles')</code> as text</div><div class="fix">Tell Gemini: "The page shows include('Styles') as text. Use createTemplateFromFile in doGet." Then replace Code.gs.</div></div>
+    <div class="snag"><div class="sym">"… is not defined"</div><div class="fix">A function lives in a file you don't have, often Game.gs. Check that all five files are there, then tell Gemini your file names.</div></div>
+    <div class="snag"><div class="sym">The leaderboard doesn't move</div><div class="fix">Check that the badge says GAME RUNNING. Reload the host page. If you changed code, deploy a new version.</div></div>
+    <div class="snag"><div class="sym">"This page is for the teacher" on your own account</div><div class="fix">Open Project Settings and check the <code>TEACHER_EMAILS</code> Script Property: the name in all capitals, your district email spelled exactly, and commas between emails. Make sure you're signed in with your district account.</div></div>
+    <div class="snag"><div class="sym">No "Open Host Board" button for you</div><div class="fix">Same fix: your email isn't in <code>TEACHER_EMAILS</code> yet. Add it, save, and reload. No new version needed.</div></div>
+    <div class="snag"><div class="sym">Any other error message</div><div class="fix">Paste the error into Gemini and list the names of all five files. Gemini can't see your project, so tell it what's there.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here's a working version of all five files. It expects the Clues tab from step 1. Make each file with the exact name shown, paste its code, add the <code>TEACHER_EMAILS</code> Script Property (step 4), then deploy.</p>
+      <div class="code"><span class="label">Code.gs</span><button class="copy" type="button" data-copy="ref-code">Copy</button><pre id="ref-code">// Helper: Checks if the signed-in user is listed in the TEACHER_EMAILS Script Property
+function isTeacherUser() {
+  const email = Session.getActiveUser().getEmail();
+  if (!email) return false;
+
+  const rawList = PropertiesService.getScriptProperties().getProperty('TEACHER_EMAILS') || '';
+  const teacherList = rawList
+    .split(',')
+    .map(item =&gt; item.trim().toLowerCase())
+    .filter(item =&gt; item !== '');
+
+  return teacherList.includes(email.toLowerCase());
+}
+
+// Runs when anyone opens the web app URL
+function doGet(e) {
+  const page = e &amp;&amp; e.parameter &amp;&amp; e.parameter.page;
+  const isTeacher = isTeacherUser();
+  const baseUrl = ScriptApp.getService().getUrl();
+
+  // If the URL ends with ?page=host, verify the user is a teacher
+  if (page === 'host') {
+    if (!isTeacher) {
+      return HtmlService.createHtmlOutput(
+        '&lt;h2 style="font-family:sans-serif;padding:40px;"&gt;This page is for the teacher.&lt;/h2&gt;'
+      );
+    }
+
+    const template = HtmlService.createTemplateFromFile('Host');
+    template.joinUrl = baseUrl;
+    return template
+      .evaluate()
+      .setTitle('Scavenger Hunt - Teacher Host')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
+
+  // Otherwise, show the student player page (with a host link if the user is a teacher)
+  const template = HtmlService.createTemplateFromFile('Player');
+  template.isTeacher = isTeacher;
+  template.hostUrl = baseUrl + '?page=host';
+  return template
+    .evaluate()
+    .setTitle('Scavenger Hunt')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Lets HTML files pull in Styles.html using &lt;?!= include('Styles') ?&gt;
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}</pre></div>
+      <div class="code"><span class="label">Game.gs</span><button class="copy" type="button" data-copy="ref-game">Copy</button><pre id="ref-game">// Helper: Checks if the caller is in the TEACHER_EMAILS Script Property
+function assertTeacher_() {
+  if (!isTeacherUser()) {
+    throw new Error('This action is only for the teacher.');
+  }
+}
+
+// Helper: Gets or creates the Teams and Answers tabs, and returns all three sheets
+function getSheets_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const cluesSheet = ss.getSheetByName('Clues');
+  if (!cluesSheet) {
+    throw new Error('Missing "Clues" tab in the Google Sheet.');
+  }
+
+  let teamsSheet = ss.getSheetByName('Teams');
+  if (!teamsSheet) {
+    teamsSheet = ss.insertSheet('Teams');
+    teamsSheet.appendRow(['Team Name', 'Score', 'Clue Index', 'Hint Used', 'Finished At']);
+  }
+
+  let answersSheet = ss.getSheetByName('Answers');
+  if (!answersSheet) {
+    answersSheet = ss.insertSheet('Answers');
+    answersSheet.appendRow(['Timestamp', 'Team Name', 'Clue #', 'Guess', 'Result']);
+  }
+
+  return { cluesSheet, teamsSheet, answersSheet };
+}
+
+// Helper: Reads all clues from the "Clues" tab
+// Expected columns: A = #, B = Clue, C = Code word, D = Points, E = Hint
+function getAllClues_(cluesSheet) {
+  const data = cluesSheet.getDataRange().getValues();
+  const clues = [];
+  // Start at row 1 (skipping header row 0)
+  for (let i = 1; i &lt; data.length; i++) {
+    const row = data[i];
+    if (String(row[1]).trim() === '') continue; // Skip blank rows
+    clues.push({
+      number: row[0] || i,
+      clue: String(row[1]),
+      codeWord: String(row[2]),
+      points: Number(row[3]) || 0,
+      hint: String(row[4] || 'No hint available for this clue.')
+    });
+  }
+  return clues;
+}
+
+// Helper: Checks if the game is currently running or paused (defaults to running)
+function isGameRunning_() {
+  const props = PropertiesService.getScriptProperties();
+  return props.getProperty('GAME_RUNNING') !== 'false';
+}
+
+// Helper: Builds the safe state object sent to Player.html (never includes code words)
+function buildPlayerState_(teamRow, clues) {
+  const teamName = String(teamRow[0]);
+  const score = Number(teamRow[1]) || 0;
+  const clueIndex = Number(teamRow[2]) || 0; // 0-based index into clues array
+  const hintUsed = teamRow[3] === true || String(teamRow[3]).toUpperCase() === 'TRUE';
+  const finishedAt = teamRow[4] ? String(teamRow[4]) : '';
+  const totalClues = clues.length;
+  const isFinished = clueIndex &gt;= totalClues || finishedAt !== '';
+
+  const state = {
+    teamName: teamName,
+    score: score,
+    clueIndex: clueIndex,
+    totalClues: totalClues,
+    hintUsed: hintUsed,
+    isFinished: isFinished,
+    isRunning: isGameRunning_()
+  };
+
+  if (!isFinished &amp;&amp; clues[clueIndex]) {
+    state.clueNumber = clueIndex + 1;
+    state.clueText = clues[clueIndex].clue;
+    state.points = clues[clueIndex].points;
+    // Only send the hint text if this team has already unlocked it
+    state.hintText = hintUsed ? clues[clueIndex].hint : '';
+  }
+
+  return state;
+}
+
+// Called when a student joins or reloads the page
+function joinOrSyncTeam(rawTeamName) {
+  const cleanName = String(rawTeamName || '').trim();
+  if (!cleanName) {
+    throw new Error('Please enter a team name.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const { cluesSheet, teamsSheet } = getSheets_();
+    const clues = getAllClues_(cluesSheet);
+    if (clues.length === 0) {
+      throw new Error('The teacher has not added any clues yet.');
+    }
+
+    const teamsData = teamsSheet.getDataRange().getValues();
+    let foundRow = null;
+
+    // Look for an existing team (ignoring capitalization)
+    for (let i = 1; i &lt; teamsData.length; i++) {
+      if (String(teamsData[i][0]).trim().toLowerCase() === cleanName.toLowerCase()) {
+        foundRow = teamsData[i];
+        break;
+      }
+    }
+
+    // If not found, create a new row for this team
+    if (!foundRow) {
+      foundRow = [cleanName, 0, 0, false, ''];
+      teamsSheet.appendRow(foundRow);
+    }
+
+    return buildPlayerState_(foundRow, clues);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Called when a student submits a code word guess
+function submitAnswer(teamName, rawGuess) {
+  if (!isGameRunning_()) {
+    throw new Error('The game is currently paused by the teacher.');
+  }
+
+  const cleanGuess = String(rawGuess || '').replace(/\s+/g, '').toLowerCase();
+  if (!cleanGuess) {
+    throw new Error('Please type a code word first.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const { cluesSheet, teamsSheet, answersSheet } = getSheets_();
+    const clues = getAllClues_(cluesSheet);
+    const teamsData = teamsSheet.getDataRange().getValues();
+
+    let rowIndex = -1;
+    for (let i = 1; i &lt; teamsData.length; i++) {
+      if (String(teamsData[i][0]).trim().toLowerCase() === String(teamName).trim().toLowerCase()) {
+        rowIndex = i;
+        break;
+      }
+    }
+
+    if (rowIndex === -1) {
+      throw new Error('Team not found. Please reload and join again.');
+    }
+
+    const teamRow = teamsData[rowIndex];
+    const clueIndex = Number(teamRow[2]) || 0;
+
+    if (clueIndex &gt;= clues.length) {
+      return { correct: true, message: 'Already finished!', state: buildPlayerState_(teamRow, clues) };
+    }
+
+    const currentClue = clues[clueIndex];
+    const expectedCode = currentClue.codeWord.replace(/\s+/g, '').toLowerCase();
+    const isCorrect = cleanGuess === expectedCode;
+
+    // Log every guess in the Answers tab
+    answersSheet.appendRow([
+      new Date(),
+      teamRow[0],
+      clueIndex + 1,
+      String(rawGuess).trim(),
+      isCorrect ? 'RIGHT' : 'TRY AGAIN'
+    ]);
+
+    if (isCorrect) {
+      const newScore = (Number(teamRow[1]) || 0) + currentClue.points;
+      const nextClueIndex = clueIndex + 1;
+      const finishedAt = nextClueIndex &gt;= clues.length ? new Date().toLocaleTimeString() : '';
+
+      const updatedRow = [teamRow[0], newScore, nextClueIndex, false, finishedAt];
+      teamsSheet.getRange(rowIndex + 1, 1, 1, 5).setValues([updatedRow]);
+
+      return {
+        correct: true,
+        message: 'Right!',
+        state: buildPlayerState_(updatedRow, clues)
+      };
+    } else {
+      return {
+        correct: false,
+        message: 'Try again.',
+        state: buildPlayerState_(teamRow, clues)
+      };
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Called when a student clicks the Hint button (-2 points, once per clue)
+function useHint(teamName) {
+  if (!isGameRunning_()) {
+    throw new Error('The game is currently paused by the teacher.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const { cluesSheet, teamsSheet } = getSheets_();
+    const clues = getAllClues_(cluesSheet);
+    const teamsData = teamsSheet.getDataRange().getValues();
+
+    let rowIndex = -1;
+    for (let i = 1; i &lt; teamsData.length; i++) {
+      if (String(teamsData[i][0]).trim().toLowerCase() === String(teamName).trim().toLowerCase()) {
+        rowIndex = i;
+        break;
+      }
+    }
+
+    if (rowIndex === -1) {
+      throw new Error('Team not found.');
+    }
+
+    const teamRow = teamsData[rowIndex];
+    const clueIndex = Number(teamRow[2]) || 0;
+    const alreadyUsed = teamRow[3] === true || String(teamRow[3]).toUpperCase() === 'TRUE';
+
+    if (clueIndex &gt;= clues.length) {
+      return buildPlayerState_(teamRow, clues);
+    }
+
+    if (!alreadyUsed) {
+      const newScore = (Number(teamRow[1]) || 0) - 2;
+      const updatedRow = [teamRow[0], newScore, clueIndex, true, teamRow[4]];
+      teamsSheet.getRange(rowIndex + 1, 1, 1, 5).setValues([updatedRow]);
+      return buildPlayerState_(updatedRow, clues);
+    }
+
+    return buildPlayerState_(teamRow, clues);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ============================================================================
+// TEACHER HOST FUNCTIONS (All verify TEACHER_EMAILS first)
+// ============================================================================
+
+function getHostDashboard() {
+  assertTeacher_();
+
+  const { cluesSheet, teamsSheet } = getSheets_();
+  const clues = getAllClues_(cluesSheet);
+  const teamsData = teamsSheet.getDataRange().getValues();
+  const teams = [];
+
+  for (let i = 1; i &lt; teamsData.length; i++) {
+    const row = teamsData[i];
+    if (String(row[0]).trim() === '') continue;
+    teams.push({
+      name: String(row[0]),
+      score: Number(row[1]) || 0,
+      clueIndex: Number(row[2]) || 0,
+      finishedAt: row[4] ? String(row[4]) : ''
+    });
+  }
+
+  teams.sort((a, b) =&gt; b.score - a.score);
+
+  return {
+    isRunning: isGameRunning_(),
+    totalClues: clues.length,
+    teams: teams
+  };
+}
+
+function toggleGameStatus() {
+  assertTeacher_();
+
+  const props = PropertiesService.getScriptProperties();
+  const nextState = !isGameRunning_();
+  props.setProperty('GAME_RUNNING', String(nextState));
+  return getHostDashboard();
+}
+
+function resetGameData() {
+  assertTeacher_();
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const { teamsSheet, answersSheet } = getSheets_();
+
+    if (teamsSheet.getLastRow() &gt; 1) {
+      teamsSheet.getRange(2, 1, teamsSheet.getLastRow() - 1, 5).clearContent();
+    }
+    if (answersSheet.getLastRow() &gt; 1) {
+      answersSheet.getRange(2, 1, answersSheet.getLastRow() - 1, 5).clearContent();
+    }
+
+    return getHostDashboard();
+  } finally {
+    lock.releaseLock();
+  }
+}</pre></div>
+      <div class="code"><span class="label">Player.html</span><button class="copy" type="button" data-copy="ref-player">Copy</button><pre id="ref-player">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+  &lt;base target="_top"&gt;
+  &lt;?!= include('Styles') ?&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="container"&gt;
+    &lt;!-- Teacher-only shortcut link to the Host screen --&gt;
+    &lt;? if (isTeacher) { ?&gt;
+      &lt;div class="card" style="padding: 16px 24px; display: flex; justify-content: space-between; align-items: center;"&gt;
+        &lt;span style="font-weight: 700; color: #1e40af;"&gt;Teacher Mode&lt;/span&gt;
+        &lt;a href="&lt;?= hostUrl ?&gt;" class="btn btn-primary" style="width: auto; min-height: 44px; padding: 10px 18px; font-size: 18px; margin: 0; text-decoration: none; display: inline-flex; align-items: center;"&gt;
+          Open Host Board &amp;rarr;
+        &lt;/a&gt;
+      &lt;/div&gt;
+    &lt;? } ?&gt;
+
+    &lt;!-- Error banner --&gt;
+    &lt;div id="errorBox" class="alert alert-error hidden"&gt;&lt;/div&gt;
+
+    &lt;!-- SCREEN 1: JOIN --&gt;
+    &lt;div id="joinScreen" class="card"&gt;
+      &lt;h1&gt;Scavenger Hunt&lt;/h1&gt;
+      &lt;p class="subtitle"&gt;Enter your team name to join the game.&lt;/p&gt;
+      &lt;input type="text" id="teamInput" placeholder="e.g. Tigers" autocomplete="off"&gt;
+      &lt;button id="joinBtn" class="btn btn-primary" onclick="handleJoin()"&gt;Join Game&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;!-- SCREEN 2: ACTIVE CLUE --&gt;
+    &lt;div id="playScreen" class="card hidden"&gt;
+      &lt;div class="top-bar"&gt;
+        &lt;span id="displayTeam" class="badge"&gt;Team&lt;/span&gt;
+        &lt;span id="displayScore" class="score-pill"&gt;0 pts&lt;/span&gt;
+      &lt;/div&gt;
+
+      &lt;div id="pausedBanner" class="alert alert-warn hidden"&gt;
+        Game is paused by the teacher. Hang tight!
+      &lt;/div&gt;
+
+      &lt;div class="clue-meta"&gt;
+        &lt;span id="clueProgress"&gt;Clue 1 of 1&lt;/span&gt;
+        &lt;span id="cluePoints" class="points-tag"&gt;+0 pts&lt;/span&gt;
+      &lt;/div&gt;
+
+      &lt;div id="clueText" class="clue-box"&gt;Loading clue...&lt;/div&gt;
+
+      &lt;!-- Hint area --&gt;
+      &lt;div id="hintArea" class="hint-box hidden"&gt;&lt;/div&gt;
+      &lt;button id="hintBtn" class="btn btn-secondary" onclick="handleHint()"&gt;
+        Show Hint (-2 pts)
+      &lt;/button&gt;
+
+      &lt;!-- Answer form --&gt;
+      &lt;div class="answer-group"&gt;
+        &lt;input type="text" id="guessInput" placeholder="Type code word..." autocomplete="off"&gt;
+        &lt;button id="submitBtn" class="btn btn-primary" onclick="handleSubmit()"&gt;Submit Answer&lt;/button&gt;
+      &lt;/div&gt;
+
+      &lt;div id="feedbackBox" class="feedback hidden"&gt;&lt;/div&gt;
+      &lt;button class="btn-link" onclick="leaveTeam()"&gt;Switch Team&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;!-- SCREEN 3: FINISHED --&gt;
+    &lt;div id="finishedScreen" class="card hidden" style="text-align:center;"&gt;
+      &lt;h1&gt;All Clues Solved!&lt;/h1&gt;
+      &lt;p id="finalTeam" class="subtitle"&gt;&lt;/p&gt;
+      &lt;div id="finalScore" class="big-score"&gt;0 pts&lt;/div&gt;
+      &lt;p&gt;Great job! Keep an eye on the board for final standings.&lt;/p&gt;
+      &lt;button class="btn-link" onclick="leaveTeam()"&gt;Switch Team&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+    let currentTeam = '';
+    let syncTimer = null;
+
+    window.onload = function() {
+      const savedTeam = localStorage.getItem('scavenger_team');
+      if (savedTeam) {
+        currentTeam = savedTeam;
+        syncWithServer();
+        startPolling();
+      }
+    };
+
+    document.getElementById('teamInput').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleJoin();
+    });
+    document.getElementById('guessInput').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleSubmit();
+    });
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function setButtonsDisabled(disabled) {
+      document.getElementById('joinBtn').disabled = disabled;
+      document.getElementById('submitBtn').disabled = disabled;
+      document.getElementById('hintBtn').disabled = disabled;
+    }
+
+    function handleJoin() {
+      clearError();
+      const name = document.getElementById('teamInput').value.trim();
+      if (!name) {
+        showError('Please enter a team name.');
+        return;
+      }
+
+      setButtonsDisabled(true);
+      google.script.run
+        .withSuccessHandler(function(state) {
+          setButtonsDisabled(false);
+          currentTeam = state.teamName;
+          localStorage.setItem('scavenger_team', currentTeam);
+          renderState(state);
+          startPolling();
+        })
+        .withFailureHandler(function(err) {
+          setButtonsDisabled(false);
+          showError(err.message);
+        })
+        .joinOrSyncTeam(name);
+    }
+
+    function handleSubmit() {
+      clearError();
+      const guess = document.getElementById('guessInput').value.trim();
+      if (!guess) {
+        showError('Please type a code word first.');
+        return;
+      }
+
+      setButtonsDisabled(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          setButtonsDisabled(false);
+          const fb = document.getElementById('feedbackBox');
+          fb.textContent = res.message;
+          fb.className = 'feedback ' + (res.correct ? 'feedback-right' : 'feedback-wrong');
+          fb.classList.remove('hidden');
+
+          if (res.correct) {
+            document.getElementById('guessInput').value = '';
+          }
+          renderState(res.state);
+        })
+        .withFailureHandler(function(err) {
+          setButtonsDisabled(false);
+          showError(err.message);
+        })
+        .submitAnswer(currentTeam, guess);
+    }
+
+    function handleHint() {
+      clearError();
+      setButtonsDisabled(true);
+      google.script.run
+        .withSuccessHandler(function(state) {
+          setButtonsDisabled(false);
+          renderState(state);
+        })
+        .withFailureHandler(function(err) {
+          setButtonsDisabled(false);
+          showError(err.message);
+        })
+        .useHint(currentTeam);
+    }
+
+    function startPolling() {
+      if (syncTimer) clearInterval(syncTimer);
+      syncTimer = setInterval(syncWithServer, 5000);
+    }
+
+    function syncWithServer() {
+      if (!currentTeam) return;
+      google.script.run
+        .withSuccessHandler(function(state) {
+          clearError();
+          renderState(state);
+        })
+        .withFailureHandler(function(err) {
+          if (err.message &amp;&amp; err.message.indexOf('not found') !== -1) {
+            leaveTeam();
+          }
+        })
+        .joinOrSyncTeam(currentTeam);
+    }
+
+    function renderState(state) {
+      document.getElementById('joinScreen').classList.add('hidden');
+
+      if (state.isFinished) {
+        document.getElementById('playScreen').classList.add('hidden');
+        document.getElementById('finishedScreen').classList.remove('hidden');
+        document.getElementById('finalTeam').textContent = 'Team: ' + state.teamName;
+        document.getElementById('finalScore').textContent = state.score + ' pts';
+        return;
+      }
+
+      document.getElementById('finishedScreen').classList.add('hidden');
+      document.getElementById('playScreen').classList.remove('hidden');
+
+      document.getElementById('displayTeam').textContent = state.teamName;
+      document.getElementById('displayScore').textContent = state.score + ' pts';
+      document.getElementById('clueProgress').textContent = 'Clue ' + state.clueNumber + ' of ' + state.totalClues;
+      document.getElementById('cluePoints').textContent = '+' + state.points + ' pts';
+      document.getElementById('clueText').textContent = state.clueText;
+
+      const hintArea = document.getElementById('hintArea');
+      const hintBtn = document.getElementById('hintBtn');
+      if (state.hintUsed) {
+        hintArea.textContent = 'Hint: ' + state.hintText;
+        hintArea.classList.remove('hidden');
+        hintBtn.classList.add('hidden');
+      } else {
+        hintArea.classList.add('hidden');
+        hintBtn.classList.remove('hidden');
+      }
+
+      const pausedBanner = document.getElementById('pausedBanner');
+      if (state.isRunning) {
+        pausedBanner.classList.add('hidden');
+        document.getElementById('submitBtn').disabled = false;
+        document.getElementById('hintBtn').disabled = false;
+      } else {
+        pausedBanner.classList.remove('hidden');
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('hintBtn').disabled = true;
+      }
+    }
+
+    function leaveTeam() {
+      localStorage.removeItem('scavenger_team');
+      currentTeam = '';
+      if (syncTimer) clearInterval(syncTimer);
+      document.getElementById('playScreen').classList.add('hidden');
+      document.getElementById('finishedScreen').classList.add('hidden');
+      document.getElementById('feedbackBox').classList.add('hidden');
+      document.getElementById('teamInput').value = '';
+      document.getElementById('joinScreen').classList.remove('hidden');
+    }
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre></div>
+      <div class="code"><span class="label">Host.html</span><button class="copy" type="button" data-copy="ref-host">Copy</button><pre id="ref-host">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+  &lt;base target="_top"&gt;
+  &lt;?!= include('Styles') ?&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="container container-wide"&gt;
+    &lt;div id="errorBox" class="alert alert-error hidden"&gt;&lt;/div&gt;
+
+    &lt;!-- TOP HEADER: Join Link &amp; Controls --&gt;
+    &lt;div class="card host-header"&gt;
+      &lt;div&gt;
+        &lt;span class="label-small"&gt;STUDENT JOIN LINK&lt;/span&gt;
+        &lt;div class="join-link"&gt;&lt;?= joinUrl ?&gt;&lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class="host-controls"&gt;
+        &lt;button id="toggleBtn" class="btn btn-primary" onclick="handleToggle()"&gt;
+          Pause Game
+        &lt;/button&gt;
+        &lt;button id="resetBtn" class="btn btn-danger" onclick="handleReset()"&gt;
+          Reset Game
+        &lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;!-- LIVE LEADERBOARD --&gt;
+    &lt;div class="card"&gt;
+      &lt;div class="top-bar"&gt;
+        &lt;h2&gt;Live Leaderboard&lt;/h2&gt;
+        &lt;span id="statusBadge" class="badge"&gt;LIVE&lt;/span&gt;
+      &lt;/div&gt;
+
+      &lt;div id="leaderboardList" class="leaderboard"&gt;
+        &lt;p class="subtitle"&gt;Loading teams...&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+    window.onload = function() {
+      refreshDashboard();
+      // Update leaderboard every 5 seconds
+      setInterval(refreshDashboard, 5000);
+    };
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function refreshDashboard() {
+      google.script.run
+        .withSuccessHandler(function(data) {
+          clearError();
+          renderDashboard(data);
+        })
+        .withFailureHandler(function(err) {
+          showError(err.message);
+        })
+        .getHostDashboard();
+    }
+
+    function handleToggle() {
+      clearError();
+      const btn = document.getElementById('toggleBtn');
+      btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(data) {
+          btn.disabled = false;
+          renderDashboard(data);
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          showError(err.message);
+        })
+        .toggleGameStatus();
+    }
+
+    function handleReset() {
+      if (!confirm('Are you sure? This will erase all team scores and answer logs, but keep your clues.')) {
+        return;
+      }
+
+      clearError();
+      const btn = document.getElementById('resetBtn');
+      btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(data) {
+          btn.disabled = false;
+          renderDashboard(data);
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          showError(err.message);
+        })
+        .resetGameData();
+    }
+
+    function renderDashboard(data) {
+      const toggleBtn = document.getElementById('toggleBtn');
+      const statusBadge = document.getElementById('statusBadge');
+
+      if (data.isRunning) {
+        toggleBtn.textContent = 'Pause Game';
+        toggleBtn.className = 'btn btn-warn';
+        statusBadge.textContent = 'GAME RUNNING';
+        statusBadge.style.background = '#dcfce7';
+        statusBadge.style.color = '#166534';
+      } else {
+        toggleBtn.textContent = 'Start Game';
+        toggleBtn.className = 'btn btn-primary';
+        statusBadge.textContent = 'PAUSED';
+        statusBadge.style.background = '#fef3c7';
+        statusBadge.style.color = '#92400e';
+      }
+
+      const list = document.getElementById('leaderboardList');
+      if (!data.teams || data.teams.length === 0) {
+        list.innerHTML = '&lt;p class="subtitle"&gt;No teams have joined yet.&lt;/p&gt;';
+        return;
+      }
+
+      // Find highest score to scale the progress bars proportionally
+      const maxScore = Math.max(10, ...data.teams.map(t =&gt; t.score));
+      let html = '';
+
+      data.teams.forEach(function(team, idx) {
+        const barPercent = Math.max(4, Math.round((Math.max(0, team.score) / maxScore) * 100));
+        const isDone = team.clueIndex &gt;= data.totalClues;
+        const progressLabel = isDone
+          ? 'Finished!'
+          : 'Clue ' + (team.clueIndex + 1) + ' of ' + data.totalClues;
+
+        html += `
+          &lt;div class="leader-row"&gt;
+            &lt;div class="leader-info"&gt;
+              &lt;span class="leader-rank"&gt;#${idx + 1}&lt;/span&gt;
+              &lt;span class="leader-name"&gt;${escapeHtml(team.name)}&lt;/span&gt;
+              &lt;span class="leader-progress"&gt;${progressLabel}&lt;/span&gt;
+              &lt;span class="leader-score"&gt;${team.score} pts&lt;/span&gt;
+            &lt;/div&gt;
+            &lt;div class="bar-track"&gt;
+              &lt;div class="bar-fill ${isDone ? 'bar-done' : ''}" style="width: ${barPercent}%;"&gt;&lt;/div&gt;
+            &lt;/div&gt;
+          &lt;/div&gt;
+        `;
+      });
+
+      list.innerHTML = html;
+    }
+
+    // Prevents HTML injection from student team names
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre></div>
+      <div class="code"><span class="label">Styles.html</span><button class="copy" type="button" data-copy="ref-styles">Copy</button><pre id="ref-styles">&lt;style&gt;
+  * {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    padding: 20px;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-size: 20px;
+  }
+
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .container-wide {
+    max-width: 1100px;
+  }
+
+  .card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  }
+
+  h1, h2 {
+    margin-top: 0;
+    margin-bottom: 12px;
+  }
+
+  .subtitle {
+    color: #475569;
+    margin-top: 0;
+    margin-bottom: 20px;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 18px;
+    font-size: 22px;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+
+  input[type="text"]:focus {
+    outline: none;
+    border-color: #2563eb;
+  }
+
+  /* Large, touch-friendly buttons */
+  .btn {
+    width: 100%;
+    min-height: 60px;
+    padding: 16px 24px;
+    font-size: 22px;
+    font-weight: 700;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    margin-bottom: 12px;
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: #2563eb;
+    color: #ffffff;
+  }
+
+  .btn-secondary {
+    background: #e2e8f0;
+    color: #1e293b;
+  }
+
+  .btn-warn {
+    background: #f59e0b;
+    color: #ffffff;
+  }
+
+  .btn-danger {
+    background: #dc2626;
+    color: #ffffff;
+  }
+
+  .btn-link {
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 18px;
+    text-decoration: underline;
+    cursor: pointer;
+    margin-top: 10px;
+    padding: 10px;
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+
+  .badge {
+    background: #dbeafe;
+    color: #1e40af;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  .score-pill {
+    background: #dcfce7;
+    color: #166534;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 20px;
+  }
+
+  .clue-meta {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 10px;
+  }
+
+  .points-tag {
+    color: #2563eb;
+  }
+
+  .clue-box {
+    background: #f8fafc;
+    border-left: 6px solid #2563eb;
+    padding: 20px;
+    border-radius: 8px;
+    font-size: 24px;
+    line-height: 1.4;
+    margin-bottom: 20px;
+  }
+
+  .hint-box {
+    background: #fef9c3;
+    border: 2px solid #fde047;
+    color: #854d0e;
+    padding: 16px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-size: 20px;
+  }
+
+  .answer-group {
+    margin-top: 16px;
+  }
+
+  .feedback {
+    padding: 16px;
+    border-radius: 10px;
+    font-weight: 700;
+    text-align: center;
+    font-size: 22px;
+    margin-top: 10px;
+  }
+
+  .feedback-right {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .feedback-wrong {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  .big-score {
+    font-size: 56px;
+    font-weight: 800;
+    color: #16a34a;
+    margin: 20px 0;
+  }
+
+  .alert {
+    padding: 16px 20px;
+    border-radius: 12px;
+    font-weight: 700;
+    margin-bottom: 18px;
+  }
+
+  .alert-error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 2px solid #fca5a5;
+  }
+
+  .alert-warn {
+    background: #fef3c7;
+    color: #92400e;
+    border: 2px solid #fcd34d;
+  }
+
+  /* Host / interactive panel layout */
+  .host-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .label-small {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #64748b;
+    margin-bottom: 6px;
+  }
+
+  .join-link {
+    font-size: 26px;
+    font-weight: 800;
+    color: #2563eb;
+    word-break: break-all;
+  }
+
+  .host-controls {
+    display: flex;
+    gap: 12px;
+  }
+
+  .host-controls .btn {
+    width: auto;
+    min-width: 180px;
+    margin-bottom: 0;
+  }
+
+  .leader-row {
+    margin-bottom: 22px;
+  }
+
+  .leader-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 8px;
+    font-size: 24px;
+  }
+
+  .leader-rank {
+    font-weight: 800;
+    color: #64748b;
+    width: 48px;
+  }
+
+  .leader-name {
+    font-weight: 800;
+    flex: 1;
+  }
+
+  .leader-progress {
+    font-size: 18px;
+    color: #475569;
+    background: #f1f5f9;
+    padding: 4px 12px;
+    border-radius: 8px;
+  }
+
+  .leader-score {
+    font-weight: 800;
+    color: #0f172a;
+    min-width: 100px;
+    text-align: right;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 28px;
+    background: #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    background: #2563eb;
+    border-radius: 14px;
+    transition: width 0.4s ease;
+  }
+
+  .bar-done {
+    background: #16a34a;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+&lt;/style&gt;</pre></div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>Your project has all five files, and no email address typed into the code.</li>
+    <li>You see the Open Host Board button, and a colleague doesn't.</li>
+    <li>Teams can join and solve clues.</li>
+    <li>The leaderboard updates by itself.</li>
+    <li>No code words show up in Inspect.</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Ask Gemini to add a countdown to the host page, or bonus points for the first team to finish. Start by asking, "Which files need to change?" Then paste just those files and replace only them.</p>
+  <h3>You finished the course</h3>
+  <p>What will you build next? Ask yourself three questions: <strong>Who uses it?</strong> (students, families, colleagues, or just you) <strong>What do they do?</strong> (fill something in, pick something, see something) <strong>What gets saved?</strong> (those become your Sheet's columns). The optional Module 6 final project walks you through building your own idea, step by step.</p>
+</section>
+<!-- LESSON:END -->
+<footer>Creating Your Own Custom Digital Tools · Erie 1 BOCES Technology Integrator's Forum</footer>
+
+</div>
+
+<script>
+// Copy buttons
+document.querySelectorAll('[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var pre = document.getElementById(btn.dataset.copy);
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1800); };
+    var selectIt = function () {
+      var range = document.createRange(); range.selectNodeContents(pre);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      btn.textContent = 'Press Ctrl+C';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pre.textContent).then(done, selectIt);
+    } else { selectIt(); }
+  });
+});
+
+// Step checkboxes, remembered in this browser only
+var KEY = 'tif-apps-script-m5-steps';
+var saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+document.querySelectorAll('.check input').forEach(function (box) {
+  var step = document.getElementById(box.dataset.step);
+  box.checked = !!saved[box.id];
+  step.classList.toggle('done', box.checked);
+  box.addEventListener('change', function () {
+    saved[box.id] = box.checked;
+    step.classList.toggle('done', box.checked);
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+  });
+});
+</script>

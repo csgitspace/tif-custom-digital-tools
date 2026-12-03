@@ -1,0 +1,628 @@
+<title>A Classroom Picker Wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, with a lesson map up top and numbered build steps that can be ticked off. */
+:root {
+  /* district colors */
+  --paper: #F5F8FB;
+  --surface: #ffffff;
+  --ink: #13213A;
+  --muted: #5A6472;
+  --line: #D7E2EE;
+  --accent: #1E4D8C;
+  --accent-ink: #ffffff;
+  --accent-soft: #EAF1F8;
+  --note-bg: #fff6e0;
+  --note-line: #e8c977;
+  --note-ink: #5c4300;
+  --code-bg: #0E1F35;
+  --code-fg: #E8F0F8;
+  --code-dim: #7FB2DA;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+    --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+    --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+    --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+  --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+  --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+  --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.6; padding-inline: 16px; padding-block: 0 64px; }
+.page { max-width: 760px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, kbd { font-family: var(--f-mono); font-size: 0.88em; }
+:not(pre) > code, kbd { background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; }
+kbd { border: 1px solid var(--line); background: var(--surface); }
+strong { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.eyebrow { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+/* Header */
+header { display: grid; gap: 14px; padding-block: 48px 28px; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.92rem; color: var(--muted); }
+.meta span::before { content: "•"; margin-right: 8px; color: var(--accent); }
+.meta span:first-child::before { content: none; }
+
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-block: 8px 8px; }
+.map a { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.map a:hover { border-color: var(--accent); }
+.map b { font-family: var(--f-display); font-size: 1.05rem; }
+.map small { color: var(--muted); font-size: 0.88rem; }
+
+section { display: grid; gap: 18px; padding-block: 36px; border-top: 1px solid var(--line); }
+section > p, .prose { max-width: 66ch; }
+.part { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.part .time { font-size: 0.9rem; color: var(--muted); }
+
+/* Preview of the finished tool */
+.preview { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+@media (max-width: 640px) { .preview { grid-template-columns: minmax(0, 1fr); } }
+.frame { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; min-width: 0; }
+.frame-bar { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); padding: 7px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.mock-form { padding: 16px; display: grid; gap: 8px; font-size: 0.88rem; }
+.mock-form .t { font-family: var(--f-display); font-weight: 800; font-size: 1.1rem; }
+.mock-form .f { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--muted); font-size: 0.82rem; }
+.mock-form .f.tall { height: 46px; }
+.mock-form .btn { justify-self: start; background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 6px; padding: 5px 14px; margin-top: 4px; }
+.sheet-wrap { overflow-x: auto; }
+.sheet { border-collapse: collapse; font-size: 0.8rem; width: 100%; min-width: 380px; font-variant-numeric: tabular-nums; }
+.sheet th, .sheet td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; white-space: nowrap; }
+.sheet thead th { background: var(--accent-soft); font-weight: 700; }
+.sheet .rn { color: var(--muted); background: var(--paper); text-align: center; width: 28px; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+
+/* Two files */
+.files { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.file { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.file .name { font-family: var(--f-mono); font-weight: 600; font-size: 1.05rem; color: var(--accent); }
+.file .role { font-family: var(--f-display); font-weight: 600; font-size: 1.1rem; }
+.file p { color: var(--muted); font-size: 0.97rem; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.92rem; }
+.flow .node { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; }
+.flow .node code { background: none; padding: 0; }
+.flow .arrow { color: var(--accent); font-weight: 700; }
+.flow .bridge { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); }
+
+/* Why Apps Script */
+.whys { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 28px; }
+.why { display: grid; gap: 6px; border-top: 3px solid var(--accent); padding-top: 12px; }
+.why p { color: var(--muted); font-size: 0.97rem; }
+
+/* Recipe */
+.recipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; counter-reset: r; }
+.recipe li { counter-increment: r; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; font-size: 0.93rem; }
+.recipe li::before { content: counter(r); font-family: var(--f-display); font-weight: 800; font-size: 1.4rem; color: var(--accent); line-height: 1; }
+.recipe b { font-weight: 700; }
+
+/* Build steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.step { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px; display: grid; gap: 12px; min-width: 0; }
+.step.done { border-color: var(--accent); }
+.step-head { display: flex; align-items: center; gap: 12px; }
+.step-num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--f-display); font-weight: 800; }
+.step.done .step-num { background: var(--accent); color: var(--accent-ink); }
+.step-head h3 { flex: 1; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.step ol, .step ul { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.step p { max-width: 66ch; }
+.path { font-family: var(--f-mono); font-size: 0.86rem; background: var(--accent-soft); padding: 2px 8px; border-radius: 4px; }
+
+.note { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
+.note b { font-weight: 700; }
+
+/* Code + prompt blocks */
+.code { position: relative; min-width: 0; }
+.code pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 10px; padding: 16px; padding-top: 40px; overflow-x: auto; font-family: var(--f-mono); font-size: 0.82rem; line-height: 1.55; }
+.code .label { position: absolute; top: 10px; left: 16px; font-family: var(--f-mono); font-size: 0.75rem; color: var(--code-dim); }
+.code.prompt pre { white-space: pre-wrap; font-size: 0.86rem; }
+.copy { position: absolute; top: 7px; right: 8px; font: 600 0.8rem var(--f-body); background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+
+/* Settings table */
+.settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 0.95rem; }
+.settings dt { color: var(--muted); }
+.settings dd { margin: 0; font-weight: 700; }
+
+/* Troubleshooting */
+.snags { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.snag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 4px 20px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.snag:first-child { border-top: 0; }
+.snag .sym { font-weight: 700; }
+.snag .fix { color: var(--muted); font-size: 0.96rem; }
+@media (max-width: 600px) { .snag { grid-template-columns: minmax(0, 1fr); } }
+
+details { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+details summary { cursor: pointer; padding: 14px 18px; font-weight: 700; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .inside { padding: 16px; display: grid; gap: 14px; }
+
+.done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.done-list li { display: flex; gap: 10px; align-items: baseline; }
+.done-list li::before { content: "✓"; color: var(--accent); font-weight: 700; }
+
+footer { padding-top: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .step, .map a { transition: border-color .15s; }
+}
+</style>
+
+<div class="page">
+<!-- Module 3 lesson. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 3</div>
+  <h1>A Classroom Picker Wheel</h1>
+  <p class="lead">Build a spinning name picker for your interactive panel. It reads your class lists from a Google Sheet, with a tab for each class, and lands on a name at random in front of the whole class.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>A brand-new project</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: Three new ideas</b><small>About 4 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your wheel</b><small>About 11 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>A picker wheel you open on your interactive panel. Choose a class, tap Spin, and the wheel slows down and lands on a name. Turn on "Remove after picking" so everyone gets a turn before anyone is picked twice. It's a brand-new project, start to finish, using everything from Modules 1 and 2, and you can use it tomorrow.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the class Sheet">
+      <div class="frame-bar"><span>Picker Wheel Classes</span><span>your Sheet</span></div>
+      <div class="sheet-wrap">
+        <table class="sheet" style="min-width:0">
+          <thead><tr><th class="rn"></th><th>A</th></tr></thead>
+          <tbody>
+            <tr><td class="rn">1</td><td><b>Name</b></td></tr>
+            <tr><td class="rn">2</td><td>Sam</td></tr>
+            <tr><td class="rn">3</td><td>Riley</td></tr>
+            <tr><td class="rn">4</td><td>Jordan</td></tr>
+            <tr><td class="rn">5</td><td>Avery</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="frame-bar" style="border-top:1px solid var(--line);border-bottom:0"><span>Period 1 · Period 2 · <b>Period 3</b></span><span>one tab per class</span></div>
+    </div>
+    <div class="frame" aria-label="Preview of the picker wheel">
+      <div class="frame-bar"><span>Index.html</span><span>on your interactive panel</span></div>
+      <div class="mock-form" style="justify-items:center;text-align:center">
+        <div>Class: <b>Period 3</b> · ☑ Remove after picking</div>
+        <div class="t" style="font-size:1.5em">Jordan!</div>
+        <div aria-hidden="true" style="width:150px;height:150px;border-radius:50%;background:conic-gradient(#1a73e8 0 25%,#e8710a 0 50%,#188038 0 75%,#a142f4 0)"></div>
+        <div class="btn" style="justify-self:center">Spin</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample names for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: Three new ideas</h2><span class="time">About 4 minutes</span></div>
+
+  <h3>1. One tab for each class</h3>
+  <p>In Module 2, Code.gs read one tab. Now it reads the <em>list of tabs</em> first, and the tab names become your class menu. Then it reads the names from column A of each tab.</p>
+  <p>That means you change your rosters in the Sheet, not in the code. Add a new student, reload the page, and they're on the wheel. No new code and no new version.</p>
+
+  <h3>2. The spinning happens in the face</h3>
+  <div class="files">
+    <div class="file">
+      <div class="name">Code.gs</div>
+      <div class="role">Hands over the names</div>
+      <p>It runs on Google's servers. Its only job this time is to read your class lists and send them to the page, once, when it opens.</p>
+    </div>
+    <div class="file">
+      <div class="name">Index.html</div>
+      <div class="role">Does everything you see</div>
+      <p>It runs in your browser, so it can draw the wheel, spin it, slow it down and show the winner instantly, without waiting on Google.</p>
+    </div>
+  </div>
+  <p><strong>Rule of thumb:</strong> anything that moves or reacts instantly belongs in Index.html. Anything that touches your Sheet, email or calendar belongs in Code.gs.</p>
+
+  <h3>3. Choose who can open it</h3>
+  <p>When you deploy, "Who has access" decides who can open your link. Pick the smallest group that needs it.</p>
+  <div class="sheet-wrap">
+    <table class="sheet">
+      <thead><tr><th>Who uses the tool</th><th>Example</th><th>Who has access</th></tr></thead>
+      <tbody>
+        <tr><td>Students, on their own devices</td><td>Module 1 form</td><td>Anyone within your district</td></tr>
+        <tr><td>Only you, on your interactive panel</td><td>Picker wheel</td><td><b>Only myself</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Your class lists are student information. With <strong>Only myself</strong>, nobody else can open the wheel, even if they get the link.</p>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your wheel</h2><span class="time">About 11 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Set up your class Sheet</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> and name the new Sheet <strong>Picker Wheel Classes</strong>.</li>
+        <li>Double-click the <strong>Sheet1</strong> tab at the bottom and rename it with a class name, like <strong>Period 3</strong>.</li>
+        <li>Type <strong>Name</strong> in cell A1. Then put one student per row below it, starting in A2.</li>
+        <li>Click the <strong>+</strong> at the bottom left to add a tab for each of your other classes, set up the same way.</li>
+      </ol>
+      <p>First names are enough. You can copy and paste them from your roster. The Sheet stays private in your Drive.</p>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Open Apps Script from your Sheet</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>Choose <span class="path">Extensions › Apps Script</span>, just like Module 1.</li>
+        <li>Rename the project <strong>Picker Wheel</strong>.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Ask Gemini for the wheel</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> with your district Google account and start a new chat.</li>
+        <li>Copy the prompt below, paste it into Gemini, and send it.</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt">Copy</button>
+        <pre id="prompt">I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu). Please write two files for me: Code.gs and Index.html.
+
+The app is a classroom picker wheel that I'll use on my interactive panel to pick a student's name at random.
+
+How my Sheet is set up:
+- Each tab is one class. The tab name is the class name, like "Period 3".
+- Row 1 has the header "Name" in column A. Student names are in column A, starting in row 2.
+
+Code.gs should:
+- Have a doGet() function that shows the page from the HTML file named "Index".
+- Have one function that reads every tab in the spreadsheet this script is attached to (use SpreadsheetApp.getActiveSpreadsheet()) and returns all the classes and their names at once. Skip the header row, blank cells, and tabs with no names.
+
+Index.html should:
+- Load the classes with google.script.run when the page opens and show a menu to choose a class.
+- Draw a colorful spinning wheel with one slice per name, using an HTML canvas, with a pointer at the top.
+- Have a big Spin button. The wheel should spin for a few seconds, slow down, and stop with the chosen name under the pointer. Pick the name at random in the browser, then show it in large text.
+- Have a "Remove after picking" checkbox that takes the picked name off the wheel, so everyone gets a turn, and a "Put everyone back" button. Don't change the Sheet.
+- Disable the Spin button and the class menu while the wheel is spinning.
+- Be big, bold, and touch-friendly so it reads well on a interactive panel, and fit the screen without scrolling.
+- Show a clear message if there are no names or something goes wrong.
+- Use only plain HTML, CSS, and JavaScript (no outside libraries).
+
+Keep the code simple and add short comments a beginner can follow. Put each file in its own code block and tell me exactly what to name each file.</pre>
+      </div>
+      <p><strong>Want it in your district's colors?</strong> Before you send, add the prompt from your District Brand Kit page to the end.</p>
+      <div class="note"><b>Describe the tool, not your students.</b> The prompt says how your Sheet is laid out. Never paste your class lists into Gemini. The code reads them from your Sheet.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Paste the two files into Apps Script</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <ol>
+        <li>Paste Gemini's <code>Code.gs</code> over the starter code in <code>Code.gs</code>.</li>
+        <li>Click <strong>+</strong> next to <strong>Files</strong>, choose <strong>HTML</strong>, and name it <strong>Index</strong>.</li>
+        <li>Paste Gemini's <code>Index.html</code> over the starter code, then save with <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Deploy it for "Only myself"</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>Click <strong>Deploy</strong>, then <strong>New deployment</strong>. This is a new project, so it needs a new deployment.</li>
+        <li>Click the gear icon and choose <strong>Web app</strong>, then fill in the settings:</li>
+      </ol>
+      <dl class="settings">
+        <dt>Description</dt><dd>Version 1</dd>
+        <dt>Execute as</dt><dd>Me (your email)</dd>
+        <dt>Who has access</dt><dd>Only myself</dd>
+      </dl>
+      <ol start="3">
+        <li>Click <strong>Deploy</strong>, then <strong>Authorize access</strong> and <strong>Allow</strong>.</li>
+        <li>Copy the <strong>Web app URL</strong>.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Try it on your interactive panel</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ul>
+        <li>Open your link, choose a class, and tap <strong>Spin</strong>. The wheel should land on a name.</li>
+        <li>Switch classes. The names on the wheel should change.</li>
+        <li>Turn on <strong>Remove after picking</strong> and spin a few times. Each picked name should come off the wheel.</li>
+        <li>Press <kbd>F11</kbd> to go full screen, and bookmark the link so it's one tap away at the start of class.</li>
+      </ul>
+      <p><strong>New student?</strong> Add their name in the Sheet and reload the page. You don't need to redeploy, because the code didn't change.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym">The class menu is empty</div><div class="fix">Make sure you opened Apps Script from <em>inside</em> your class Sheet, and that each tab has names in column A starting in row 2.</div></div>
+    <div class="snag"><div class="sym">"Name" shows up on the wheel</div><div class="fix">The code isn't skipping the header. Tell Gemini: "Row 1 is a header. Start reading names in row 2."</div></div>
+    <div class="snag"><div class="sym">A new student is missing</div><div class="fix">Reload the page. The wheel reads your Sheet when it opens.</div></div>
+    <div class="snag"><div class="sym">The wheel stops, but the name shown doesn't match the pointer</div><div class="fix">Tell Gemini exactly that, and paste your Index.html. It's a math mix-up in the spin, and Gemini can fix it.</div></div>
+    <div class="snag"><div class="sym">A colleague can't open it</div><div class="fix">That's expected with "Only myself." Share the lesson instead so they can build their own.</div></div>
+    <div class="snag"><div class="sym">Any other error message</div><div class="fix">Copy the whole message into Gemini with "I got this error in my Apps Script project. How do I fix it?" and paste in the file it mentions.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here's a working version of both files. Paste each one into the matching file in Apps Script, save, and deploy.</p>
+      <div class="code">
+        <span class="label">Code.gs</span>
+        <button class="copy" type="button" data-copy="ref-code">Copy</button>
+        <pre id="ref-code">/**
+ * Classroom Picker Wheel — spins to pick a name from one of your class lists.
+ *
+ * Code.gs is the "brain." This time its only job is to read your class lists
+ * from the Sheet and hand them to the page. Index.html does all the spinning.
+ *
+ * Sheet layout: one tab per class. "Name" in A1, then one name per row below it.
+ */
+
+// Runs when you open your web app link. It sends back the Index.html page.
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Picker Wheel')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Runs when the page loads. Returns every class and its names, like:
+//   { 'Period 1': ['Sam', 'Riley'], 'Period 3': ['Jordan', 'Avery'] }
+function getClasses() {
+  const classes = {};
+  SpreadsheetApp.getActiveSpreadsheet().getSheets().forEach(function (sheet) {
+    const lastRow = sheet.getLastRow();
+    if (lastRow &lt; 2) return;   // skip tabs with no names yet
+
+    // Column A, from row 2 (under the "Name" header) to the last row.
+    const names = sheet.getRange(2, 1, lastRow - 1, 1).getValues()
+      .map(function (row) { return String(row[0]).trim(); })
+      .filter(function (name) { return name !== ''; });
+
+    if (names.length) classes[sheet.getName()] = names;
+  });
+  return classes;
+}</pre>
+      </div>
+      <div class="code">
+        <span class="label">Index.html</span>
+        <button class="copy" type="button" data-copy="ref-index">Copy</button>
+        <pre id="ref-index">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+&lt;base target="_top"&gt;
+&lt;!-- Index.html is the "face": it draws the wheel, spins it and shows who was picked. --&gt;
+&lt;style&gt;
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef2f7; color: #1f2937;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px 16px; box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; font-size: 1.2rem; }
+  select, button { font: inherit; padding: 12px 18px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; }
+  button { cursor: pointer; font-weight: 700; }
+  #spin { background: #1a73e8; color: #fff; border: 0; padding: 16px 44px; font-size: 1.5rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  label.check { display: flex; align-items: center; gap: 8px; }
+  label.check input { width: 24px; height: 24px; }
+  .wheel-box { position: relative; }
+  /* The pointer: a triangle at the top of the wheel. */
+  .pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
+             border-left: 22px solid transparent; border-right: 22px solid transparent; border-top: 40px solid #1f2937; z-index: 1; }
+  #winner { font-size: 3rem; font-weight: 800; min-height: 1.2em; text-align: center; }
+  .small { font-size: 1rem; color: #6b7280; }
+  .error { color: #b91c1c; font-weight: 600; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="controls"&gt;
+    &lt;label&gt;Class: &lt;select id="classMenu"&gt;&lt;/select&gt;&lt;/label&gt;
+    &lt;label class="check"&gt;&lt;input type="checkbox" id="removeAfter"&gt; Remove after picking&lt;/label&gt;
+    &lt;button id="reset" type="button"&gt;Put everyone back&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;div id="winner"&gt;Loading...&lt;/div&gt;
+
+  &lt;div class="wheel-box"&gt;
+    &lt;div class="pointer"&gt;&lt;/div&gt;
+    &lt;canvas id="wheel"&gt;&lt;/canvas&gt;
+  &lt;/div&gt;
+
+  &lt;button id="spin" type="button" disabled&gt;Spin&lt;/button&gt;
+  &lt;div id="left" class="small"&gt;&lt;/div&gt;
+
+&lt;script&gt;
+  const COLORS = ['#1a73e8', '#e8710a', '#188038', '#a142f4', '#d93025', '#12b5cb', '#f9ab00', '#e52592'];
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const menu = document.getElementById('classMenu');
+  const spinButton = document.getElementById('spin');
+  const winner = document.getElementById('winner');
+
+  let classes = {};     // every class from the Sheet
+  let names = [];       // names currently on the wheel
+  let rotation = 0;     // how far the wheel is turned, in radians
+  let spinning = false;
+
+  // Ask Code.gs for the class lists when the page opens.
+  google.script.run
+    .withSuccessHandler(function (result) {
+      classes = result;
+      const classNames = Object.keys(classes);
+      if (!classNames.length) {
+        winner.innerHTML = '&lt;span class="error"&gt;No names found. Add names to column A of your Sheet, starting in row 2.&lt;/span&gt;';
+        return;
+      }
+      classNames.forEach(function (name) { menu.add(new Option(name, name)); });
+      loadClass();
+    })
+    .withFailureHandler(function (err) {
+      winner.innerHTML = '';
+      const msg = document.createElement('span');
+      msg.className = 'error';
+      msg.textContent = err.message || 'Could not load your classes. Reload the page.';
+      winner.appendChild(msg);
+    })
+    .getClasses();
+
+  // Puts the chosen class's names on the wheel.
+  function loadClass() {
+    names = classes[menu.value].slice();   // a copy, so removing names doesn't change the original
+    winner.textContent = '';
+    draw();
+  }
+
+  // Draws the wheel: one colored slice per name, with the name written on it.
+  function draw() {
+    const size = Math.max(240, Math.min(window.innerWidth - 32, window.innerHeight - 260, 700));
+    const scale = window.devicePixelRatio || 1;
+    canvas.style.width = canvas.style.height = size + 'px';
+    canvas.width = canvas.height = size * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    const r = size / 2;
+    const slice = 2 * Math.PI / Math.max(names.length, 1);
+    ctx.clearRect(0, 0, size, size);
+
+    names.forEach(function (name, i) {
+      // Angle 0 is the top of the wheel, where the pointer is.
+      const start = rotation + i * slice - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(r, r);
+      ctx.arc(r, r, r - 4, start, start + slice);
+      ctx.fillStyle = COLORS[i % COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Write the name along the middle of its slice.
+      ctx.save();
+      ctx.translate(r, r);
+      ctx.rotate(start + slice / 2);
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold ' + Math.max(12, Math.min(28, slice * r * 0.45)) + 'px system-ui, sans-serif';
+      ctx.fillText(name.length &gt; 16 ? name.slice(0, 15) + '…' : name, r - 20, 0);
+      ctx.restore();
+    });
+
+    spinButton.disabled = spinning || names.length === 0;
+    menu.disabled = document.getElementById('reset').disabled = spinning;   // no switching classes mid-spin
+    document.getElementById('left').textContent = names.length + (names.length === 1 ? ' name' : ' names') + ' on the wheel';
+  }
+
+  // Picks a name at random, then turns the wheel so that name stops under the pointer.
+  function spin() {
+    if (spinning || !names.length) return;
+    spinning = true;
+    spinButton.disabled = true;
+    winner.textContent = '';
+
+    const slice = 2 * Math.PI / names.length;
+    const pick = Math.floor(Math.random() * names.length);
+    const wobble = (Math.random() - 0.5) * slice * 0.7;          // land somewhere inside the slice, not dead center
+    const target = -(pick + 0.5) * slice + wobble;                // the angle that puts the pick under the pointer
+    const turn = ((target - rotation) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    const from = rotation;
+    const to = rotation + turn + 6 * 2 * Math.PI;                  // plus six full turns for drama
+    const duration = 5000;
+    const startTime = performance.now();
+
+    function frame(now) {
+      const t = Math.min((now - startTime) / duration, 1);
+      rotation = from + (to - from) * (1 - Math.pow(1 - t, 4));   // fast at first, then slows down
+      draw();
+      if (t &lt; 1) return requestAnimationFrame(frame);
+
+      winner.textContent = names[pick] + '!';
+      if (document.getElementById('removeAfter').checked) {
+        // Wait a moment so everyone sees the name, then take it off the wheel.
+        setTimeout(function () { names.splice(pick, 1); spinning = false; draw(); }, 1500);
+      } else {
+        spinning = false;
+        draw();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  spinButton.addEventListener('click', spin);
+  menu.addEventListener('change', loadClass);
+  document.getElementById('reset').addEventListener('click', loadClass);
+  window.addEventListener('resize', draw);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>The wheel spins and lands on a name.</li>
+    <li>Switching classes changes the names on the wheel.</li>
+    <li>It's deployed with "Who has access" set to Only myself.</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Ask Gemini to add a drumroll sound while the wheel spins, or confetti when it stops. Paste your current Index.html with the request, then deploy a new version (Deploy › Manage deployments › pencil › New version).</p>
+  <p>Share a screenshot of your wheel on the discussion board. Up next in Module 4: a custom timer for the unit you're teaching.</p>
+</section>
+<!-- LESSON:END -->
+<footer>Creating Your Own Custom Digital Tools · Erie 1 BOCES Technology Integrator's Forum</footer>
+
+</div>
+
+<script>
+// Copy buttons
+document.querySelectorAll('[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var pre = document.getElementById(btn.dataset.copy);
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1800); };
+    var selectIt = function () {
+      var range = document.createRange(); range.selectNodeContents(pre);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      btn.textContent = 'Press Ctrl+C';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pre.textContent).then(done, selectIt);
+    } else { selectIt(); }
+  });
+});
+
+// Step checkboxes, remembered in this browser only
+var KEY = 'tif-apps-script-m3-steps';
+var saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+document.querySelectorAll('.check input').forEach(function (box) {
+  var step = document.getElementById(box.dataset.step);
+  box.checked = !!saved[box.id];
+  step.classList.toggle('done', box.checked);
+  box.addEventListener('change', function () {
+    saved[box.id] = box.checked;
+    step.classList.toggle('done', box.checked);
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+  });
+});
+</script>

@@ -1,0 +1,686 @@
+<title>A Teacher Dashboard for Your Form</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, with a lesson map up top and numbered build steps that can be ticked off. */
+:root {
+  /* district colors */
+  --paper: #F5F8FB;
+  --surface: #ffffff;
+  --ink: #13213A;
+  --muted: #5A6472;
+  --line: #D7E2EE;
+  --accent: #1E4D8C;
+  --accent-ink: #ffffff;
+  --accent-soft: #EAF1F8;
+  --note-bg: #fff6e0;
+  --note-line: #e8c977;
+  --note-ink: #5c4300;
+  --code-bg: #0E1F35;
+  --code-fg: #E8F0F8;
+  --code-dim: #7FB2DA;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+    --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+    --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+    --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+  --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+  --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+  --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.6; padding-inline: 16px; padding-block: 0 64px; }
+.page { max-width: 760px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, kbd { font-family: var(--f-mono); font-size: 0.88em; }
+:not(pre) > code, kbd { background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; }
+kbd { border: 1px solid var(--line); background: var(--surface); }
+strong { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.eyebrow { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+/* Header */
+header { display: grid; gap: 14px; padding-block: 48px 28px; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.92rem; color: var(--muted); }
+.meta span::before { content: "•"; margin-right: 8px; color: var(--accent); }
+.meta span:first-child::before { content: none; }
+
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-block: 8px 8px; }
+.map a { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.map a:hover { border-color: var(--accent); }
+.map b { font-family: var(--f-display); font-size: 1.05rem; }
+.map small { color: var(--muted); font-size: 0.88rem; }
+
+section { display: grid; gap: 18px; padding-block: 36px; border-top: 1px solid var(--line); }
+section > p, .prose { max-width: 66ch; }
+.part { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.part .time { font-size: 0.9rem; color: var(--muted); }
+
+/* Preview of the finished tool */
+.preview { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+@media (max-width: 640px) { .preview { grid-template-columns: minmax(0, 1fr); } }
+.frame { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; min-width: 0; }
+.frame-bar { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); padding: 7px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.mock-form { padding: 16px; display: grid; gap: 8px; font-size: 0.88rem; }
+.mock-form .t { font-family: var(--f-display); font-weight: 800; font-size: 1.1rem; }
+.mock-form .f { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--muted); font-size: 0.82rem; }
+.mock-form .f.tall { height: 46px; }
+.mock-form .btn { justify-self: start; background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 6px; padding: 5px 14px; margin-top: 4px; }
+.sheet-wrap { overflow-x: auto; }
+.sheet { border-collapse: collapse; font-size: 0.8rem; width: 100%; min-width: 380px; font-variant-numeric: tabular-nums; }
+.sheet th, .sheet td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; white-space: nowrap; }
+.sheet thead th { background: var(--accent-soft); font-weight: 700; }
+.sheet .rn { color: var(--muted); background: var(--paper); text-align: center; width: 28px; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+
+/* Two files */
+.files { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.file { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.file .name { font-family: var(--f-mono); font-weight: 600; font-size: 1.05rem; color: var(--accent); }
+.file .role { font-family: var(--f-display); font-weight: 600; font-size: 1.1rem; }
+.file p { color: var(--muted); font-size: 0.97rem; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.92rem; }
+.flow .node { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; }
+.flow .node code { background: none; padding: 0; }
+.flow .arrow { color: var(--accent); font-weight: 700; }
+.flow .bridge { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); }
+
+/* Why Apps Script */
+.whys { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 28px; }
+.why { display: grid; gap: 6px; border-top: 3px solid var(--accent); padding-top: 12px; }
+.why p { color: var(--muted); font-size: 0.97rem; }
+
+/* Recipe */
+.recipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; counter-reset: r; }
+.recipe li { counter-increment: r; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; font-size: 0.93rem; }
+.recipe li::before { content: counter(r); font-family: var(--f-display); font-weight: 800; font-size: 1.4rem; color: var(--accent); line-height: 1; }
+.recipe b { font-weight: 700; }
+
+/* Build steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.step { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px; display: grid; gap: 12px; min-width: 0; }
+.step.done { border-color: var(--accent); }
+.step-head { display: flex; align-items: center; gap: 12px; }
+.step-num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--f-display); font-weight: 800; }
+.step.done .step-num { background: var(--accent); color: var(--accent-ink); }
+.step-head h3 { flex: 1; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.step ol, .step ul { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.step p { max-width: 66ch; }
+.path { font-family: var(--f-mono); font-size: 0.86rem; background: var(--accent-soft); padding: 2px 8px; border-radius: 4px; }
+
+.note { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
+.note b { font-weight: 700; }
+
+/* Code + prompt blocks */
+.code { position: relative; min-width: 0; }
+.code pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 10px; padding: 16px; padding-top: 40px; overflow-x: auto; font-family: var(--f-mono); font-size: 0.82rem; line-height: 1.55; }
+.code .label { position: absolute; top: 10px; left: 16px; font-family: var(--f-mono); font-size: 0.75rem; color: var(--code-dim); }
+.code.prompt pre { white-space: pre-wrap; font-size: 0.86rem; }
+.copy { position: absolute; top: 7px; right: 8px; font: 600 0.8rem var(--f-body); background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+
+/* Settings table */
+.settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 0.95rem; }
+.settings dt { color: var(--muted); }
+.settings dd { margin: 0; font-weight: 700; }
+
+/* Troubleshooting */
+.snags { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.snag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 4px 20px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.snag:first-child { border-top: 0; }
+.snag .sym { font-weight: 700; }
+.snag .fix { color: var(--muted); font-size: 0.96rem; }
+@media (max-width: 600px) { .snag { grid-template-columns: minmax(0, 1fr); } }
+
+details { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+details summary { cursor: pointer; padding: 14px 18px; font-weight: 700; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .inside { padding: 16px; display: grid; gap: 14px; }
+
+.done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.done-list li { display: flex; gap: 10px; align-items: baseline; }
+.done-list li::before { content: "✓"; color: var(--accent); font-weight: 700; }
+
+footer { padding-top: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .step, .map a { transition: border-color .15s; }
+}
+</style>
+
+<div class="page">
+<!-- Module 2 lesson. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 2</div>
+  <h1>A Teacher Dashboard for Your Form</h1>
+  <p class="lead">Add a private reports page to your Module 1 "Tell Me About Yourself" form. It shows how many students answered, charts their favorite subjects, and gives you a searchable card for each student. Only you can open it.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>You'll need your Module 1 Sheet and Apps Script project</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: Three new ideas</b><small>About 4 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your dashboard</b><small>About 11 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>You're adding a second page to the app you built in Module 1. Your students keep using the same link and the same form. You get a new link, ending in <code>?page=admin</code>, that opens a dashboard summarizing everything they've told you.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the form students see">
+      <div class="frame-bar"><span>…/exec</span><span>what students see</span></div>
+      <div class="mock-form">
+        <div class="t">Tell Me About Yourself</div>
+        <div>Full name *</div><div class="f">Jordan Lee</div>
+        <div>Favorite subject</div><div class="f">Music</div>
+        <div class="btn">Submit</div>
+      </div>
+    </div>
+    <div class="frame" aria-label="Preview of the teacher dashboard">
+      <div class="frame-bar"><span>…/exec?page=admin</span><span>what you see</span></div>
+      <div class="mock-form">
+        <div class="t">Teacher Dashboard</div>
+        <div><b style="font-size:1.6em">24</b> responses</div>
+        <div style="display:grid;grid-template-columns:70px 1fr 20px;gap:4px 8px;align-items:center">
+          <span>Science</span><span style="height:12px;width:100%;background:#1E4D8C;border-radius:3px"></span><span>8</span>
+          <span>Math</span><span style="height:12px;width:75%;background:#1E4D8C;border-radius:3px"></span><span>6</span>
+          <span>Art</span><span style="height:12px;width:50%;background:#1E4D8C;border-radius:3px"></span><span>4</span>
+          <span>English</span><span style="height:12px;width:38%;background:#1E4D8C;border-radius:3px"></span><span>3</span>
+        </div>
+        <div class="f">🔍 Search by name</div>
+        <div class="f tall"><b>Sam Patel</b> · Science · learns best by trying it</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample data for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: Three new ideas</h2><span class="time">About 4 minutes</span></div>
+
+  <h3>1. In Module 1 your app wrote. Now it reads.</h3>
+  <p>In Module 1, answers traveled one way: from the form into your Sheet. Now Code.gs gets a second job. It reads every row back out and hands a summary to a new page, <code>Admin.html</code>.</p>
+  <div class="flow" aria-label="How the dashboard gets its data">
+    <span class="node">Your Sheet</span>
+    <span class="arrow">→</span>
+    <span class="node"><code>Code.gs</code> reads and counts</span>
+    <span class="arrow">→</span>
+    <span class="bridge">google.script.run</span>
+    <span class="arrow">→</span>
+    <span class="node"><code>Admin.html</code> shows it</span>
+  </div>
+
+  <h3>2. One app, two pages</h3>
+  <p>Your app still has one link. What comes after the question mark tells Code.gs which page to show.</p>
+  <div class="sheet-wrap">
+    <table class="sheet">
+      <thead><tr><th>The link ends with…</th><th>Code.gs shows</th><th>For</th></tr></thead>
+      <tbody>
+        <tr><td><code>…/exec</code></td><td>Index.html</td><td>Your students</td></tr>
+        <tr><td><code>…/exec?page=admin</code></td><td>Admin.html</td><td>You</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Your students don't need a new link, and the form works exactly like before.</p>
+
+  <h3>3. Only you can open the reports</h3>
+  <p>Hiding a link isn't the same as protecting it, because a student could guess <code>?page=admin</code>. So Code.gs checks which district account is signed in before it shows the dashboard or sends any answers. If it's you, you see the dashboard. Anyone else sees "This page is for the teacher."</p>
+  <p>The check runs on Google's servers, where students can't change it. It works because your app is set to <strong>Anyone within your district</strong>, so everyone who opens it is signed in.</p>
+
+  <h3>The recipe, version 2: change an app you already have</h3>
+  <p>Most real work is improving something that already exists. Gemini can't see your project, so the big habit in this module is to <strong>show Gemini the code you already have</strong>. Then it changes your code instead of guessing.</p>
+  <ol class="recipe">
+    <li><b>Open your project</b>From your Module 1 Sheet</li>
+    <li><b>Copy your Code.gs</b>Gemini needs to see it</li>
+    <li><b>Ask Gemini</b>The prompt plus your code</li>
+    <li><b>Replace and add</b>New Code.gs, new Admin.html</li>
+    <li><b>New version</b>Same link as before</li>
+  </ol>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your dashboard</h2><span class="time">About 11 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Open your Module 1 project</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Open your <strong>Tell Me About Yourself (responses)</strong> Sheet from Google Drive.</li>
+        <li>Choose <span class="path">Extensions › Apps Script</span>. Your project opens with <code>Code.gs</code> and <code>Index.html</code>.</li>
+        <li>Open your form link and submit three or four test answers, so your dashboard has something to show.</li>
+      </ol>
+      <div class="note"><b>No Module 1 project yet?</b> Finish Module 1 first, or open its lesson and use the finished code under "Still stuck?"</div>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Copy your current Code.gs</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>Click <code>Code.gs</code> in the left sidebar.</li>
+        <li>Click inside the code, press <kbd>Ctrl</kbd>+<kbd>A</kbd> to select all of it, then <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy it.</li>
+      </ol>
+      <p>You'll paste it into Gemini in the next step, so Gemini builds on what you already have.</p>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Ask Gemini for the dashboard</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> with your district Google account. If your Module 1 chat is still there, you can continue it.</li>
+        <li>Copy the prompt below and paste it into Gemini.</li>
+        <li>Replace <code>[PASTE YOUR CODE.GS HERE]</code> with your code (<kbd>Ctrl</kbd>+<kbd>V</kbd>), then send it.</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt">Copy</button>
+        <pre id="prompt">I have a Google Apps Script web app attached to a Google Sheet. It's a "Tell Me About Yourself" form: Index.html is the form, and Code.gs saves each answer as a new row in the first sheet. The columns are: Timestamp, Full name, Call me, Favorite subject, Outside of school, I learn best when, One thing to know.
+
+Here is my current Code.gs:
+
+[PASTE YOUR CODE.GS HERE]
+
+Please add a private teacher dashboard to this same app.
+
+Code.gs should:
+- Keep everything the form already does working exactly as it does now.
+- In doGet(e), show a new page from an HTML file named "Admin" when the link ends with ?page=admin. Otherwise show Index, like before.
+- Only show the Admin page if the signed-in person's email (Session.getActiveUser().getEmail()) matches a TEACHER_EMAIL constant at the top of the file. Anyone else should see a short "This page is for the teacher" message.
+- Add a function that reads all the rows from the Sheet and returns a summary for the dashboard. It must check TEACHER_EMAIL too, so a student can't call it. Convert the timestamps to text before returning them.
+
+Admin.html should:
+- Load the summary with google.script.run when the page opens, and show "Loading..." until it arrives.
+- Show the total number of responses.
+- Show a bar chart of favorite subjects and a count of the "I learn best when" answers. Draw the bars with plain HTML and CSS (no chart libraries).
+- Show a card for each student with all their answers, newest first, and a search box that filters the cards by name.
+- Show a friendly message when there are no responses yet, and a clear error message if something goes wrong.
+- Use only plain HTML, CSS, and JavaScript, and look good on a laptop or a interactive panel.
+
+Give me the complete updated Code.gs and the complete Admin.html, each in its own code block. I don't need a new Index.html. Keep the code simple and add short comments a beginner can follow.</pre>
+      </div>
+      <p>Gemini will reply with two blocks of code: the complete updated <code>Code.gs</code> and a new <code>Admin.html</code>.</p>
+      <div class="note"><b>Paste your code, never your data.</b> Code is fine to share with Gemini. Your students' answers are not, so never copy rows from your Sheet into the chat.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Replace Code.gs and add Admin.html</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <p><strong>Code.gs</strong></p>
+      <ol>
+        <li>Copy Gemini's new <code>Code.gs</code>.</li>
+        <li>In Apps Script, click inside <code>Code.gs</code>, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, and paste over your old code.</li>
+        <li>Find the line near the top with <code>TEACHER_EMAIL</code> and put your own district email between the quote marks.</li>
+      </ol>
+      <p><strong>Admin.html</strong></p>
+      <ol>
+        <li>Click the <strong>+</strong> next to <strong>Files</strong> and choose <strong>HTML</strong>.</li>
+        <li>Name it <strong>Admin</strong>, with a capital A.</li>
+        <li>Select the starter code and paste Gemini's <code>Admin.html</code> over it.</li>
+      </ol>
+      <p>Leave <code>Index.html</code> alone. Click <strong>Save</strong> (or press <kbd>Ctrl</kbd>+<kbd>S</kbd>).</p>
+      <div class="note"><b>Check your email address.</b> If <code>TEACHER_EMAIL</code> doesn't exactly match the account you sign in with, you'll be locked out of your own dashboard.</div>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Deploy a new version, not a new deployment</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>Click <strong>Deploy</strong>, then <strong>Manage deployments</strong>.</li>
+        <li>Click the pencil icon to edit your existing deployment.</li>
+        <li>Under <strong>Version</strong>, choose <strong>New version</strong>, and type a description like "Added dashboard."</li>
+        <li>Click <strong>Deploy</strong>. If Google asks you to authorize again, click <strong>Authorize access</strong> and <strong>Allow</strong>.</li>
+      </ol>
+      <div class="note"><b>Why not New deployment?</b> A new deployment makes a brand-new link, and your students would still be on the old one. Editing the deployment you have updates the app behind the link you already shared.</div>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Test it from all three sides</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ul>
+        <li><strong>As the teacher:</strong> open your link with <code>?page=admin</code> added to the end. You should see your dashboard with your test answers. Bookmark it.</li>
+        <li><strong>As someone else:</strong> send the admin link to a colleague. They should see "This page is for the teacher." This proves the privacy check works.</li>
+        <li><strong>As a student:</strong> open the plain link. The form should work exactly like before.</li>
+      </ul>
+      <p>When everything checks out, delete your test rows from the Sheet before your students start.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym"><code>?page=admin</code> still shows the form</div><div class="fix">The link is still running your old code. Deploy a new version (step 5). Also check that the end of your link is exactly <code>?page=admin</code>.</div></div>
+    <div class="snag"><div class="sym">"No HTML file named Admin was found"</div><div class="fix">Rename your new file to <code>Admin</code> (three dots next to the file name, then Rename), or rename it to whatever name Gemini's Code.gs uses.</div></div>
+    <div class="snag"><div class="sym">You see "This page is for the teacher" too</div><div class="fix">Check that <code>TEACHER_EMAIL</code> matches your district email address exactly. If it does, you may be signed in to Chrome with a personal account. Open the link in a window signed in with your district account.</div></div>
+    <div class="snag"><div class="sym">The dashboard says there are no responses</div><div class="fix">Submit a few test answers with the student link, then reload the dashboard.</div></div>
+    <div class="snag"><div class="sym">Students' form stopped working</div><div class="fix">Gemini may have changed the part of Code.gs that saves answers. Paste the error and your Code.gs into Gemini and ask it to fix the form without removing the dashboard.</div></div>
+    <div class="snag"><div class="sym">Any other error message</div><div class="fix">Copy the whole message into Gemini with "I got this error in my Apps Script project. How do I fix it?" and paste in the file it mentions.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here's a working version of both files. It expects the Module 1 form from this course. Replace your <code>Code.gs</code>, add <code>Admin.html</code>, put your email in <code>TEACHER_EMAIL</code>, save, and deploy a new version.</p>
+      <div class="code">
+        <span class="label">Code.gs</span>
+        <button class="copy" type="button" data-copy="ref-code">Copy</button>
+        <pre id="ref-code">/**
+ * Tell Me About Yourself — now with a private teacher dashboard.
+ *
+ * Code.gs is the "brain" of the app. It decides what happens to the data.
+ * It runs on Google's servers, inside your Google account.
+ *
+ * Two pages, one link:
+ *   .../exec              shows Index.html (the form students fill out)
+ *   .../exec?page=admin   shows Admin.html (your dashboard), but only for you
+ */
+
+// Put your own district email here. Only this account can see the dashboard.
+const TEACHER_EMAIL = 'your.name@yourdistrict.org';
+
+// The questions, in the order they appear as columns in your Sheet.
+const HEADERS = ['Timestamp', 'Full name', 'Call me', 'Favorite subject',
+                 'Outside of school', 'I learn best when', 'One thing to know'];
+
+// Runs when someone opens your web app link.
+// The part after "?" tells it which page to show.
+function doGet(e) {
+  const page = (e &amp;&amp; e.parameter &amp;&amp; e.parameter.page) || '';
+
+  if (page === 'admin') {
+    if (!isTeacher_()) {
+      return HtmlService.createHtmlOutput(
+        '&lt;p style="font-family:sans-serif;padding:40px;text-align:center"&gt;' +
+        'This page is for the teacher. Students, please use the link your teacher gave you.&lt;/p&gt;')
+        .setTitle('Teacher only');
+    }
+    return HtmlService.createHtmlOutputFromFile('Admin')
+      .setTitle('Teacher Dashboard')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
+
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Tell Me About Yourself')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Runs when a student clicks Submit. It adds one new row to the Sheet.
+// (This is the same as Module 1.)
+function saveResponse(form) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+
+  // First submission ever? Add the column headers.
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+    sheet.setFrozenRows(1);
+  }
+
+  if (!clean_(form.fullName)) {
+    throw new Error('Please enter your name.');
+  }
+
+  sheet.appendRow([
+    new Date(),
+    clean_(form.fullName),
+    clean_(form.callMe),
+    clean_(form.subject),
+    clean_(form.outside),
+    clean_(form.learnBest),
+    clean_(form.oneThing)
+  ]);
+
+  return 'Thanks, ' + (clean_(form.callMe) || clean_(form.fullName)) + '!';
+}
+
+// NEW: runs when the dashboard opens. It reads every answer and sends back a summary.
+// It checks who is asking first, because anyone could try to call it.
+function getDashboard() {
+  if (!isTeacher_()) {
+    throw new Error('This page is for the teacher.');
+  }
+
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  const lastRow = sheet.getLastRow();
+  const summary = { total: 0, subjects: {}, learnBest: {}, students: [] };
+  if (lastRow &lt; 2) return summary;   // only the header row, or an empty Sheet
+
+  // Read rows 2 to the end, all 7 columns, in one go.
+  const rows = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
+  const zone = Session.getScriptTimeZone();
+
+  rows.forEach(function (row) {
+    if (!row[1]) return;   // skip blank rows
+    const subject = row[3] || 'No answer';
+    const learn = row[5] || 'No answer';
+    summary.subjects[subject] = (summary.subjects[subject] || 0) + 1;
+    summary.learnBest[learn] = (summary.learnBest[learn] || 0) + 1;
+    summary.students.push({
+      // Dates can't travel to the page, so turn them into text first.
+      when: row[0] instanceof Date ? Utilities.formatDate(row[0], zone, 'MMM d, h:mm a') : String(row[0]),
+      name: String(row[1]),
+      callMe: String(row[2]),
+      subject: String(row[3]),
+      outside: String(row[4]),
+      learnBest: String(row[5]),
+      oneThing: String(row[6])
+    });
+  });
+
+  summary.total = summary.students.length;
+  summary.students.reverse();   // newest first
+  return summary;
+}
+
+// True when the person who opened the page is signed in as the teacher.
+function isTeacher_() {
+  const email = Session.getActiveUser().getEmail();
+  return email !== '' &amp;&amp; email.toLowerCase() === TEACHER_EMAIL.toLowerCase();
+}
+
+// Tidies up an answer before it goes in the Sheet: trims spaces, limits length,
+// and stops an answer that starts with "=" from being treated as a formula.
+function clean_(value) {
+  let text = String(value || '').trim().substring(0, 1000);
+  if (/^[=+\-@]/.test(text)) text = "'" + text;
+  return text;
+}</pre>
+      </div>
+      <div class="code">
+        <span class="label">Admin.html</span>
+        <button class="copy" type="button" data-copy="ref-admin">Copy</button>
+        <pre id="ref-admin">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+&lt;base target="_top"&gt;
+&lt;!-- Admin.html is your private dashboard. Code.gs only shows it to TEACHER_EMAIL. --&gt;
+&lt;style&gt;
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef2f7; color: #1f2937; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  .sub { margin: 0 0 20px; color: #6b7280; }
+  .panel { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .big { font-size: 3rem; font-weight: 800; line-height: 1; color: #1a73e8; }
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 32px; gap: 8px; align-items: center; margin: 6px 0; font-size: .95rem; }
+  .bar { height: 18px; background: #1a73e8; border-radius: 4px; min-width: 2px; }
+  .count { text-align: right; font-weight: 600; }
+  input[type=search] { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 6px rgba(0,0,0,.06); }
+  .card h3 { margin: 0; font-size: 1.1rem; }
+  .card .when { color: #6b7280; font-size: .8rem; margin-bottom: 8px; }
+  .card p { margin: 6px 0 0; font-size: .92rem; }
+  .card b { color: #374151; }
+  .error { color: #b91c1c; font-weight: 600; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;main&gt;
+  &lt;h1&gt;Teacher Dashboard&lt;/h1&gt;
+  &lt;p class="sub"&gt;Tell Me About Yourself · only you can see this page&lt;/p&gt;
+  &lt;div id="status"&gt;Loading...&lt;/div&gt;
+  &lt;div id="dashboard" hidden&gt;
+    &lt;div class="grid"&gt;
+      &lt;div class="panel"&gt;&lt;h2&gt;Responses&lt;/h2&gt;&lt;div class="big" id="total"&gt;0&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="panel"&gt;&lt;h2&gt;Favorite subjects&lt;/h2&gt;&lt;div id="subjects"&gt;&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="panel"&gt;&lt;h2&gt;I learn best when...&lt;/h2&gt;&lt;div id="learnBest"&gt;&lt;/div&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;input type="search" id="search" placeholder="Search by name"&gt;
+    &lt;div class="cards" id="cards"&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/main&gt;
+
+&lt;script&gt;
+  let students = [];
+
+  // Ask Code.gs for the summary as soon as the page opens.
+  google.script.run
+    .withSuccessHandler(show)
+    .withFailureHandler(function (err) {
+      const status = document.getElementById('status');
+      status.className = 'error';
+      status.textContent = err.message || 'Something went wrong. Please reload the page.';
+    })
+    .getDashboard();
+
+  function show(summary) {
+    if (summary.total === 0) {
+      document.getElementById('status').textContent = 'No responses yet. Share your form link and check back.';
+      return;
+    }
+    document.getElementById('status').hidden = true;
+    document.getElementById('dashboard').hidden = false;
+    document.getElementById('total').textContent = summary.total;
+    drawBars('subjects', summary.subjects);
+    drawBars('learnBest', summary.learnBest);
+    students = summary.students;
+    drawCards('');
+  }
+
+  // Draws one bar per answer, longest first. Each bar's width is its share of the biggest count.
+  function drawBars(id, counts) {
+    const box = document.getElementById(id);
+    const names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+    const most = counts[names[0]];
+    names.forEach(function (name) {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      row.innerHTML = '&lt;span&gt;&lt;/span&gt;&lt;div class="bar"&gt;&lt;/div&gt;&lt;span class="count"&gt;&lt;/span&gt;';
+      row.children[0].textContent = name;
+      row.children[1].style.width = (counts[name] / most * 100) + '%';
+      row.children[2].textContent = counts[name];
+      box.appendChild(row);
+    });
+  }
+
+  // Draws a card for each student whose name matches the search box.
+  function drawCards(search) {
+    const box = document.getElementById('cards');
+    box.innerHTML = '';
+    students
+      .filter(function (s) { return (s.name + ' ' + s.callMe).toLowerCase().includes(search.toLowerCase()); })
+      .forEach(function (s) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        // textContent (not innerHTML) keeps student answers as plain text.
+        addLine(card, 'h3', s.name + (s.callMe ? ' (' + s.callMe + ')' : ''));
+        addLine(card, 'div', s.when).className = 'when';
+        addAnswer(card, 'Favorite subject', s.subject);
+        addAnswer(card, 'Outside of school', s.outside);
+        addAnswer(card, 'Learns best when', s.learnBest);
+        addAnswer(card, 'One thing to know', s.oneThing);
+        box.appendChild(card);
+      });
+  }
+
+  function addLine(parent, tag, text) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    parent.appendChild(el);
+    return el;
+  }
+
+  function addAnswer(card, label, answer) {
+    if (!answer) return;
+    const p = document.createElement('p');
+    const b = document.createElement('b');
+    b.textContent = label + ': ';
+    p.appendChild(b);
+    p.appendChild(document.createTextNode(answer));
+    card.appendChild(p);
+  }
+
+  document.getElementById('search').addEventListener('input', function (e) { drawCards(e.target.value); });
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>Your <code>?page=admin</code> link shows a dashboard with your test answers.</li>
+    <li>A colleague who opens that link sees the teacher-only message.</li>
+    <li>Your students' plain link still opens the form and saves answers.</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Ask Gemini to add something to your dashboard, such as: "Add a button that downloads the student cards as a printable page," or "Show the five newest answers at the top." Paste your current Code.gs and Admin.html with the request, then deploy a new version.</p>
+  <p>Up next in Module 3: a brand-new project, a spinning name picker for your interactive panel.</p>
+</section>
+<!-- LESSON:END -->
+<footer>Creating Your Own Custom Digital Tools · Erie 1 BOCES Technology Integrator's Forum</footer>
+
+</div>
+
+<script>
+// Copy buttons
+document.querySelectorAll('[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var pre = document.getElementById(btn.dataset.copy);
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1800); };
+    var selectIt = function () {
+      var range = document.createRange(); range.selectNodeContents(pre);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      btn.textContent = 'Press Ctrl+C';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pre.textContent).then(done, selectIt);
+    } else { selectIt(); }
+  });
+});
+
+// Step checkboxes, remembered in this browser only
+var KEY = 'tif-apps-script-m2-steps';
+var saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+document.querySelectorAll('.check input').forEach(function (box) {
+  var step = document.getElementById(box.dataset.step);
+  box.checked = !!saved[box.id];
+  step.classList.toggle('done', box.checked);
+  box.addEventListener('change', function () {
+    saved[box.id] = box.checked;
+    step.classList.toggle('done', box.checked);
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+  });
+});
+</script>

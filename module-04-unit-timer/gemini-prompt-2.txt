@@ -1,0 +1,17 @@
+The timer works. Here are my current files.
+
+Code.gs:
+[PASTE YOUR CODE.GS HERE]
+
+Index.html:
+[PASTE YOUR INDEX.HTML HERE]
+
+Now add a settings panel that opens from a gear button in the corner of the timer page.
+
+In the panel, let me add, rename, delete, and reorder presets (with up and down buttons), and change how many minutes each one is. Add Save and Cancel buttons. When I click Save, send the presets to a new function in Code.gs that replaces the rows in the Presets tab (keep the header row), then update the preset buttons on the page without reloading.
+
+In Code.gs, check the presets before saving: skip any without a name, and only allow minutes from 0.5 to 180. Use LockService so two saves can't overlap.
+
+Don't change anything else. Keep the timer, the buttons, and the sounds working exactly as they do now.
+
+Give me the complete updated Code.gs and the complete updated Index.html, each in its own code block.

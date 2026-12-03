@@ -1,0 +1,23 @@
+I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu). Please write two files for me: Code.gs and Index.html.
+
+The app is a classroom picker wheel that I'll use on my interactive panel to pick a student's name at random.
+
+How my Sheet is set up:
+- Each tab is one class. The tab name is the class name, like "Period 3".
+- Row 1 has the header "Name" in column A. Student names are in column A, starting in row 2.
+
+Code.gs should:
+- Have a doGet() function that shows the page from the HTML file named "Index".
+- Have one function that reads every tab in the spreadsheet this script is attached to (use SpreadsheetApp.getActiveSpreadsheet()) and returns all the classes and their names at once. Skip the header row, blank cells, and tabs with no names.
+
+Index.html should:
+- Load the classes with google.script.run when the page opens and show a menu to choose a class.
+- Draw a colorful spinning wheel with one slice per name, using an HTML canvas, with a pointer at the top.
+- Have a big Spin button. The wheel should spin for a few seconds, slow down, and stop with the chosen name under the pointer. Pick the name at random in the browser, then show it in large text.
+- Have a "Remove after picking" checkbox that takes the picked name off the wheel, so everyone gets a turn, and a "Put everyone back" button. Don't change the Sheet.
+- Disable the Spin button and the class menu while the wheel is spinning.
+- Be big, bold, and touch-friendly so it reads well on a interactive panel, and fit the screen without scrolling.
+- Show a clear message if there are no names or something goes wrong.
+- Use only plain HTML, CSS, and JavaScript (no outside libraries).
+
+Keep the code simple and add short comments a beginner can follow. Put each file in its own code block and tell me exactly what to name each file.

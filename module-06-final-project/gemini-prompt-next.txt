@@ -1,0 +1,11 @@
+Version [1] of my app works. Here are my current files:
+
+[FILE NAME]:
+[PASTE THE FILE HERE]
+
+[FILE NAME]:
+[PASTE THE FILE HERE]
+
+For the next version, please add just this: [ONE OR TWO THINGS FROM YOUR VERSION 2 OR 3 LIST]
+
+First tell me which files need to change. Then give me the complete updated version of only those files, each in its own code block with its exact name. Don't change anything else.

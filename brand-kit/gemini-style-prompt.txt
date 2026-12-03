@@ -1,0 +1,7 @@
+Style this app with {{DISTRICT}}'s branding:
+- Colors: main color {{MAIN}} for the top bar, main buttons and links. Darker shade {{DARK}} for headings and when a button is hovered. Accent color {{ACCENT}} for small highlights. Use a very light gray background and dark gray text.
+- Add a top bar in the main color. On the left, show our logo in a small white circle, then "{{DISTRICT}}" in small uppercase letters above the app's name in white. The logo image is: {{LOGO}}
+- Put content in white cards with rounded corners (14px) and a soft shadow.
+- Use pill-shaped buttons (fully rounded ends). Main buttons use the main color with white text; other buttons are white with an outline in the main color.
+- Use a simple system font: "Segoe UI", Arial, sans-serif.
+- Keep text easy to read, and make sure the page works on a phone.

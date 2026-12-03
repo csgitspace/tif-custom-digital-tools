@@ -1,0 +1,840 @@
+<title>A Custom Unit Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, with a lesson map up top and numbered build steps that can be ticked off. */
+:root {
+  /* district colors */
+  --paper: #F5F8FB;
+  --surface: #ffffff;
+  --ink: #13213A;
+  --muted: #5A6472;
+  --line: #D7E2EE;
+  --accent: #1E4D8C;
+  --accent-ink: #ffffff;
+  --accent-soft: #EAF1F8;
+  --note-bg: #fff6e0;
+  --note-line: #e8c977;
+  --note-ink: #5c4300;
+  --code-bg: #0E1F35;
+  --code-fg: #E8F0F8;
+  --code-dim: #7FB2DA;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+    --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+    --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+    --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+  --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+  --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+  --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.6; padding-inline: 16px; padding-block: 0 64px; }
+.page { max-width: 760px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, kbd { font-family: var(--f-mono); font-size: 0.88em; }
+:not(pre) > code, kbd { background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; }
+kbd { border: 1px solid var(--line); background: var(--surface); }
+strong { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.eyebrow { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+/* Header */
+header { display: grid; gap: 14px; padding-block: 48px 28px; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.92rem; color: var(--muted); }
+.meta span::before { content: "•"; margin-right: 8px; color: var(--accent); }
+.meta span:first-child::before { content: none; }
+
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-block: 8px 8px; }
+.map a { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.map a:hover { border-color: var(--accent); }
+.map b { font-family: var(--f-display); font-size: 1.05rem; }
+.map small { color: var(--muted); font-size: 0.88rem; }
+
+section { display: grid; gap: 18px; padding-block: 36px; border-top: 1px solid var(--line); }
+section > p, .prose { max-width: 66ch; }
+.part { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.part .time { font-size: 0.9rem; color: var(--muted); }
+
+/* Preview of the finished tool */
+.preview { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+@media (max-width: 640px) { .preview { grid-template-columns: minmax(0, 1fr); } }
+.frame { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; min-width: 0; }
+.frame-bar { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); padding: 7px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.mock-form { padding: 16px; display: grid; gap: 8px; font-size: 0.88rem; }
+.mock-form .t { font-family: var(--f-display); font-weight: 800; font-size: 1.1rem; }
+.mock-form .f { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--muted); font-size: 0.82rem; }
+.mock-form .f.tall { height: 46px; }
+.mock-form .btn { justify-self: start; background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 6px; padding: 5px 14px; margin-top: 4px; }
+.sheet-wrap { overflow-x: auto; }
+.sheet { border-collapse: collapse; font-size: 0.8rem; width: 100%; min-width: 380px; font-variant-numeric: tabular-nums; }
+.sheet th, .sheet td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; white-space: nowrap; }
+.sheet thead th { background: var(--accent-soft); font-weight: 700; }
+.sheet .rn { color: var(--muted); background: var(--paper); text-align: center; width: 28px; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+
+/* Two files */
+.files { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.file { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.file .name { font-family: var(--f-mono); font-weight: 600; font-size: 1.05rem; color: var(--accent); }
+.file .role { font-family: var(--f-display); font-weight: 600; font-size: 1.1rem; }
+.file p { color: var(--muted); font-size: 0.97rem; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.92rem; }
+.flow .node { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; }
+.flow .node code { background: none; padding: 0; }
+.flow .arrow { color: var(--accent); font-weight: 700; }
+.flow .bridge { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); }
+
+/* Why Apps Script */
+.whys { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 28px; }
+.why { display: grid; gap: 6px; border-top: 3px solid var(--accent); padding-top: 12px; }
+.why p { color: var(--muted); font-size: 0.97rem; }
+
+/* Recipe */
+.recipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; counter-reset: r; }
+.recipe li { counter-increment: r; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; font-size: 0.93rem; }
+.recipe li::before { content: counter(r); font-family: var(--f-display); font-weight: 800; font-size: 1.4rem; color: var(--accent); line-height: 1; }
+.recipe b { font-weight: 700; }
+
+/* Build steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.step { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px; display: grid; gap: 12px; min-width: 0; }
+.step.done { border-color: var(--accent); }
+.step-head { display: flex; align-items: center; gap: 12px; }
+.step-num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--f-display); font-weight: 800; }
+.step.done .step-num { background: var(--accent); color: var(--accent-ink); }
+.step-head h3 { flex: 1; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.step ol, .step ul { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.step p { max-width: 66ch; }
+.path { font-family: var(--f-mono); font-size: 0.86rem; background: var(--accent-soft); padding: 2px 8px; border-radius: 4px; }
+
+.note { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
+.note b { font-weight: 700; }
+
+/* Code + prompt blocks */
+.code { position: relative; min-width: 0; }
+.code pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 10px; padding: 16px; padding-top: 40px; overflow-x: auto; font-family: var(--f-mono); font-size: 0.82rem; line-height: 1.55; }
+.code .label { position: absolute; top: 10px; left: 16px; font-family: var(--f-mono); font-size: 0.75rem; color: var(--code-dim); }
+.code.prompt pre { white-space: pre-wrap; font-size: 0.86rem; }
+.copy { position: absolute; top: 7px; right: 8px; font: 600 0.8rem var(--f-body); background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+
+/* Settings table */
+.settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 0.95rem; }
+.settings dt { color: var(--muted); }
+.settings dd { margin: 0; font-weight: 700; }
+
+/* Troubleshooting */
+.snags { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.snag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 4px 20px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.snag:first-child { border-top: 0; }
+.snag .sym { font-weight: 700; }
+.snag .fix { color: var(--muted); font-size: 0.96rem; }
+@media (max-width: 600px) { .snag { grid-template-columns: minmax(0, 1fr); } }
+
+details { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+details summary { cursor: pointer; padding: 14px 18px; font-weight: 700; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .inside { padding: 16px; display: grid; gap: 14px; }
+
+.done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.done-list li { display: flex; gap: 10px; align-items: baseline; }
+.done-list li::before { content: "✓"; color: var(--accent); font-weight: 700; }
+
+footer { padding-top: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .step, .map a { transition: border-color .15s; }
+}
+</style>
+
+<div class="page">
+<!-- Module 4 lesson. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 4</div>
+  <h1>A Custom Unit Timer</h1>
+  <p class="lead">Build a timer for your interactive panel themed to the unit you're teaching, with your own presets, a chime at zero, and a settings panel that saves changes back to your Sheet.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>A brand-new project, built in two passes</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: Three new ideas</b><small>About 4 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your timer</b><small>About 11 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>Generic timers work, but this one is yours. It shows the unit you're teaching in that unit's color, has a button for each activity you actually do, and chimes when time is up. When the next unit starts, you change the Sheet, not the code.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the Settings and Presets tabs">
+      <div class="frame-bar"><span>Unit Timer</span><span>your Sheet</span></div>
+      <div class="sheet-wrap">
+        <table class="sheet" style="min-width:0">
+          <thead><tr><th class="rn"></th><th>Setting</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td class="rn">2</td><td>Unit title</td><td>Unit 3: Ecosystems</td></tr>
+            <tr><td class="rn">3</td><td>Theme color</td><td>#2E6B4F</td></tr>
+            <tr><td class="rn">4</td><td>Sound</td><td>Chime</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="frame-bar" style="border-top:1px solid var(--line);border-bottom:0"><span><b>Settings</b> · Presets</span><span>two tabs</span></div>
+    </div>
+    <div class="frame" aria-label="Preview of the timer">
+      <div class="frame-bar"><span>Index.html</span><span>on your interactive panel</span></div>
+      <div class="mock-form" style="background:#2E6B4F;color:#F7FBF8;justify-items:center;text-align:center">
+        <div style="font-weight:700;letter-spacing:.08em;font-size:.8em">UNIT 3: ECOSYSTEMS</div>
+        <div style="font-family:var(--mono);font-size:3em;font-weight:700;line-height:1">04:59</div>
+        <div style="font-weight:700">Lab</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;font-size:.8em">
+          <span style="border:1.5px solid #F7FBF8;border-radius:99px;padding:2px 10px">Warm-up · 5</span>
+          <span style="background:#F7FBF8;color:#2E6B4F;border-radius:99px;padding:2px 10px;font-weight:700">Lab · 20</span>
+          <span style="border:1.5px solid #F7FBF8;border-radius:99px;padding:2px 10px">Exit ticket · 3</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample unit for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: Three new ideas</h2><span class="time">About 4 minutes</span></div>
+
+  <h3>1. Your Sheet is the settings panel</h3>
+  <p>Anything you might want to change later goes in the Sheet: the unit title, the color, the sound and the presets. This project uses two tabs, <strong>Settings</strong> and <strong>Presets</strong>. Next unit? Change the Sheet, reload the timer, and you're done.</p>
+
+  <h3>2. Read and save, both ways</h3>
+  <p>Module 1 wrote to the Sheet. Module 2 read from it. This app does both, and that two-way pattern is behind most useful classroom tools.</p>
+  <div class="flow" aria-label="When the timer opens">
+    <span class="node">When it opens: Sheet</span><span class="arrow">→</span>
+    <span class="node"><code>Code.gs</code></span><span class="arrow">→</span>
+    <span class="node">Timer page</span>
+  </div>
+  <div class="flow" aria-label="When you edit presets">
+    <span class="node">When you edit: Timer page</span><span class="arrow">→</span>
+    <span class="node"><code>Code.gs</code></span><span class="arrow">→</span>
+    <span class="node">Sheet</span>
+  </div>
+  <p>A small settings panel on the timer page lets you add or change a preset without opening the Sheet. Code.gs saves it for next time.</p>
+
+  <h3>3. Build big apps in small passes</h3>
+  <p>This is the biggest build so far, so you won't ask for everything at once. If you do and something breaks, it's hard to tell which part went wrong. Two smaller asks, each tested, is faster overall.</p>
+  <div class="files">
+    <div class="file">
+      <div class="name">Pass 1</div>
+      <div class="role">A timer that works</div>
+      <p>Reads your settings and presets, counts down, and chimes. Test it before you go on.</p>
+    </div>
+    <div class="file">
+      <div class="name">Pass 2</div>
+      <div class="role">Add the settings panel</div>
+      <p>Edit and save presets from the page. Test it again.</p>
+    </div>
+  </div>
+  <p>Before pass 2, you'll copy your working code into a Google Doc. If pass 2 breaks something, you can paste the backup back in.</p>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your timer</h2><span class="time">About 11 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Set up your Sheet</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> and name the Sheet <strong>Unit Timer</strong>.</li>
+        <li>Rename the first tab <strong>Settings</strong>. Type <strong>Setting</strong> in A1 and <strong>Value</strong> in B1, then fill in these rows:</li>
+      </ol>
+      <dl class="settings">
+        <dt>Unit title</dt><dd>Your unit, like Unit 3: Ecosystems</dd>
+        <dt>Theme color</dt><dd>A color code, like #2E6B4F</dd>
+        <dt>Sound</dt><dd>Chime, Beep, or None</dd>
+      </dl>
+      <ol start="3">
+        <li>Add a second tab named <strong>Presets</strong>. Type <strong>Name</strong> in A1 and <strong>Minutes</strong> in B1, then one activity per row, like Warm-up / 5, Lab / 20, Exit ticket / 3. Add a 1-minute preset for testing.</li>
+      </ol>
+      <div class="note"><b>Spelling matters.</b> The code looks for tabs named exactly <strong>Settings</strong> and <strong>Presets</strong>. To find a color code, search Google for "color picker" and copy the code that starts with #.</div>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Pass 1: ask Gemini for a timer that works</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>In your Sheet, choose <span class="path">Extensions › Apps Script</span> and rename the project <strong>Unit Timer</strong>.</li>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> with your district Google account, start a new chat, and send this prompt:</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Pass 1 prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt1">Copy</button>
+        <pre id="prompt1">I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu). Please write two files for me: Code.gs and Index.html.
+
+The app is a classroom timer for the unit I'm teaching. I'll show it on my interactive panel.
+
+How my Sheet is set up:
+- A tab named "Settings" with "Setting" and "Value" in row 1. The rows below are: Unit title (like "Unit 3: Ecosystems"), Theme color (a hex color like #2E6B4F), and Sound (Chime, Beep, or None).
+- A tab named "Presets" with "Name" and "Minutes" in row 1. Each row below is one preset, like "Warm-up" and 5.
+
+Code.gs should:
+- Have a doGet() function that shows the page from the HTML file named "Index".
+- Have one function that reads the Settings and Presets tabs from the spreadsheet this script is attached to (use SpreadsheetApp.getActiveSpreadsheet()) and returns them together. If a tab is missing, throw an error that says which tab to add.
+
+Index.html should:
+- Load the settings and presets with google.script.run when the page opens.
+- Use the theme color as the background, and show the unit title at the top.
+- Show the time as MM:SS in huge numbers that can be read from the back of the room.
+- Show a button for each preset, plus Start, Pause, and Reset buttons.
+- Count down to a fixed end time (not by adding up seconds), so it stays accurate if I switch tabs.
+- Change to a warning color in the final minute.
+- When it reaches zero, flash and play the sound from the Settings tab using the browser's Web Audio API (no sound files). Start the audio when I click Start, because browsers block sound until you click.
+- Have a full-screen button.
+- Show a clear error message if something goes wrong.
+- Use only plain HTML, CSS, and JavaScript (no outside libraries).
+
+Keep the code simple and add short comments a beginner can follow. Put each file in its own code block and tell me exactly what to name each file.</pre>
+      </div>
+      <p>Want your district's color? Put its hex code, like <code>#1E4D8C</code>, in Theme color. The timer uses whatever color is in your Sheet.</p>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Paste, deploy and test pass 1</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>Paste Gemini's <code>Code.gs</code> over the starter code. Add an HTML file named <strong>Index</strong> and paste Gemini's <code>Index.html</code>. Save.</li>
+        <li>Click <span class="path">Deploy › New deployment</span>, choose <strong>Web app</strong>, set <strong>Execute as: Me</strong> and <strong>Who has access: Only myself</strong>, then Deploy and Allow.</li>
+        <li>Open the Web app URL. Check that you see your unit title and color.</li>
+        <li>Choose your 1-minute preset and click <strong>Start</strong>. Let it run all the way to zero. It should turn the warning color, then flash and play your sound.</li>
+      </ol>
+      <div class="note"><b>Don't move on until pass 1 works.</b> If it doesn't, use "If something goes wrong" below, or paste the problem and your code into Gemini.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Back up your working code</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://docs.new" target="_blank" rel="noopener">docs.new</a> and name the Doc <strong>Unit Timer backup (pass 1)</strong>.</li>
+        <li>Copy all of <code>Code.gs</code> into it, then all of <code>Index.html</code> below it.</li>
+      </ol>
+      <p>If pass 2 breaks something, paste these back into Apps Script and deploy a new version. You're back to a working timer.</p>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Pass 2: ask for the settings panel</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>In the <strong>same Gemini chat</strong>, copy the prompt below.</li>
+        <li>Replace the two placeholders with your current <code>Code.gs</code> and <code>Index.html</code>, then send it.</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Pass 2 prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt2">Copy</button>
+        <pre id="prompt2">The timer works. Here are my current files.
+
+Code.gs:
+[PASTE YOUR CODE.GS HERE]
+
+Index.html:
+[PASTE YOUR INDEX.HTML HERE]
+
+Now add a settings panel that opens from a gear button in the corner of the timer page.
+
+In the panel, let me add, rename, delete, and reorder presets (with up and down buttons), and change how many minutes each one is. Add Save and Cancel buttons. When I click Save, send the presets to a new function in Code.gs that replaces the rows in the Presets tab (keep the header row), then update the preset buttons on the page without reloading.
+
+In Code.gs, check the presets before saving: skip any without a name, and only allow minutes from 0.5 to 180. Use LockService so two saves can't overlap.
+
+Don't change anything else. Keep the timer, the buttons, and the sounds working exactly as they do now.
+
+Give me the complete updated Code.gs and the complete updated Index.html, each in its own code block.</pre>
+      </div>
+      <div class="note"><b>"Don't change anything else."</b> That one sentence keeps Gemini from rewriting the parts that already work. Paste both files this time, because both will change.</div>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Replace both files and deploy a new version</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ol>
+        <li>Paste Gemini's new <code>Code.gs</code> and <code>Index.html</code> over your current ones. Save.</li>
+        <li>Click <span class="path">Deploy › Manage deployments</span>, the pencil icon, <strong>Version: New version</strong>, then <strong>Deploy</strong>. If Google asks you to authorize again, click Allow.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s7">
+      <div class="step-head"><span class="step-num">7</span><h3>Test pass 2</h3><label class="check"><input type="checkbox" id="c7" data-step="s7"> Done</label></div>
+      <ul>
+        <li>Reload your timer and open the settings panel with the gear button.</li>
+        <li>Add a new preset, like Read aloud / 10, and click <strong>Save</strong>. A new button should appear.</li>
+        <li>Reload the page. Your new preset should still be there, and it should be in the Presets tab of your Sheet.</li>
+        <li>Run a preset once more to make sure the timer and sound still work.</li>
+      </ul>
+      <p>Bookmark the link and use the full-screen button in class.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym">"Your Sheet needs a tab named…"</div><div class="fix">Rename your tabs to exactly <strong>Settings</strong> and <strong>Presets</strong>, then reload.</div></div>
+    <div class="snag"><div class="sym">No sound at zero</div><div class="fix">Click Start on the page first, because browsers block sound until you click. Check that Sound isn't set to None and that your interactive panel isn't muted.</div></div>
+    <div class="snag"><div class="sym">The timer runs slow or skips</div><div class="fix">Ask Gemini: "Make the timer count down to a fixed end time so it stays accurate when I switch tabs."</div></div>
+    <div class="snag"><div class="sym">The color didn't change</div><div class="fix">Theme color must be a code like <code>#2E6B4F</code>, with the # and six letters or numbers.</div></div>
+    <div class="snag"><div class="sym">A saved preset is missing</div><div class="fix">Reload, then check the Presets tab. Each preset needs a name and minutes between 0.5 and 180.</div></div>
+    <div class="snag"><div class="sym">Pass 2 broke the timer</div><div class="fix">Paste the error and both files into Gemini. Still broken? Paste your pass 1 backup back in, deploy a new version, and ask Chris.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here's a working version of both files after pass 2. It expects the Settings and Presets tabs from step 1. Paste each one into the matching file, save, and deploy.</p>
+      <div class="code">
+        <span class="label">Code.gs</span>
+        <button class="copy" type="button" data-copy="ref-code">Copy</button>
+        <pre id="ref-code">/**
+ * Custom Unit Timer — a classroom timer themed to the unit you're teaching.
+ *
+ * Code.gs is the "brain." It reads your settings and presets from the Sheet when the
+ * timer opens, and saves presets back when you change them on the page.
+ *
+ * Sheet layout:
+ *   Settings tab: "Setting" and "Value" in row 1, then rows for Unit title, Theme color and Sound.
+ *   Presets tab:  "Name" and "Minutes" in row 1, then one preset per row.
+ */
+
+// Runs when you open your web app link. It sends back the Index.html page.
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Unit Timer')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Runs when the page opens. Returns the settings and presets, like:
+//   { title: 'Unit 3: Ecosystems', color: '#2E6B4F', sound: 'Chime',
+//     presets: [{ name: 'Warm-up', minutes: 5 }, ...] }
+function getTimerData() {
+  const settings = {};
+  tab_('Settings').getDataRange().getValues().slice(1).forEach(function (row) {
+    settings[String(row[0]).trim().toLowerCase()] = String(row[1]).trim();
+  });
+
+  // Only accept a color written like #2E6B4F. Anything else falls back to navy.
+  const color = /^#[0-9a-f]{6}$/i.test(settings['theme color']) ? settings['theme color'] : '#1E4D8C';
+
+  return {
+    title: settings['unit title'] || 'Class Timer',
+    color: color,
+    sound: settings['sound'] || 'Chime',
+    presets: readPresets_()
+  };
+}
+
+// PASS 2: runs when you click Save in the settings panel.
+// Replaces every preset in the Presets tab with the list from the page.
+function savePresets(presets) {
+  const clean = (presets || []).map(function (p) {
+    return { name: clean_(p.name).substring(0, 40), minutes: Number(p.minutes) };
+  }).filter(function (p) {
+    return p.name &amp;&amp; p.minutes &gt; 0 &amp;&amp; p.minutes &lt;= 180;
+  });
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);   // wait if another save is still running
+  try {
+    const sheet = tab_('Presets');
+    if (sheet.getLastRow() &gt; 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).clearContent();
+    if (clean.length) {
+      sheet.getRange(2, 1, clean.length, 2)
+        .setValues(clean.map(function (p) { return [p.name, p.minutes]; }));
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return readPresets_();
+}
+
+// Reads the Presets tab: a name in column A and minutes in column B, from row 2 down.
+function readPresets_() {
+  return tab_('Presets').getDataRange().getValues().slice(1)
+    .map(function (row) { return { name: String(row[0]).trim(), minutes: Number(row[1]) }; })
+    .filter(function (p) { return p.name &amp;&amp; p.minutes &gt; 0; });
+}
+
+// Finds a tab by name, with a clear message if it's missing.
+function tab_(name) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sheet) throw new Error('Your Sheet needs a tab named "' + name + '". Check the spelling, then reload.');
+  return sheet;
+}
+
+// Tidies up text before it goes in the Sheet: trims spaces and stops text
+// that starts with "=" from being treated as a formula.
+function clean_(value) {
+  let text = String(value || '').trim();
+  if (/^[=+\-@]/.test(text)) text = "'" + text;
+  return text;
+}</pre>
+      </div>
+      <div class="code">
+        <span class="label">Index.html</span>
+        <button class="copy" type="button" data-copy="ref-index">Copy</button>
+        <pre id="ref-index">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+&lt;base target="_top"&gt;
+&lt;!-- Index.html is the "face": the timer, its buttons, and (pass 2) the settings panel. --&gt;
+&lt;style&gt;
+  :root { --theme: #1E4D8C; --ink: #ffffff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--theme); color: var(--ink); display: flex; flex-direction: column; align-items: center;
+         justify-content: center; gap: 2vh; padding: 24px 16px; text-align: center; transition: background .4s; }
+  body.warning { background: #B42318; --ink: #ffffff; }   /* the last minute */
+  h1 { margin: 0; font-size: clamp(1.2rem, 3vw, 2.4rem); letter-spacing: .08em; text-transform: uppercase; }
+  #time { font-family: Consolas, "Courier New", monospace; font-weight: 700; line-height: 1;
+          font-size: clamp(5rem, 22vw, 18rem); font-variant-numeric: tabular-nums; }
+  #label { font-size: clamp(1.2rem, 3vw, 2.2rem); font-weight: 700; min-height: 1.3em; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  button { font: inherit; font-weight: 700; font-size: clamp(1rem, 2vw, 1.5rem); padding: 12px 24px; border-radius: 999px;
+           border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+  button.solid, button.chosen { background: var(--ink); color: var(--theme); }
+  body.warning button.solid, body.warning button.chosen { color: #B42318; }
+  .corner { position: fixed; top: 12px; display: flex; gap: 8px; }
+  .corner button { font-size: 1rem; padding: 8px 14px; }
+  .done #time { animation: flash 1s steps(2) 6; }
+  @keyframes flash { 50% { opacity: .2; } }
+  .error { background: #fff; color: #b91c1c; padding: 12px 16px; border-radius: 10px; font-weight: 600; }
+
+  /* PASS 2: the settings panel */
+  #panel { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; padding: 16px; }
+  #panel.open { display: flex; }
+  .sheet { background: #fff; color: #1f2937; border-radius: 16px; padding: 24px; width: min(560px, 100%); max-height: 90vh; overflow: auto; text-align: left; }
+  .sheet h2 { margin: 0 0 12px; }
+  .preset { display: grid; grid-template-columns: 1fr 90px repeat(3, 40px); gap: 6px; margin-bottom: 8px; }
+  .preset input { font: inherit; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 0; }
+  .sheet button { font-size: 1rem; padding: 8px 14px; color: #1f2937; border-color: #cbd5e1; }
+  .preset button { padding: 6px 0; }
+  .sheet button.save { background: var(--theme); border-color: var(--theme); color: #fff; }
+  .sheet .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .sheet .msg { color: #b91c1c; font-weight: 600; margin: 8px 0 0; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="corner" style="left:12px"&gt;&lt;button id="fullBtn" type="button"&gt;⛶ Full screen&lt;/button&gt;&lt;/div&gt;
+  &lt;div class="corner" style="right:12px"&gt;&lt;button id="gearBtn" type="button" title="Change presets"&gt;⚙ Presets&lt;/button&gt;&lt;/div&gt;
+
+  &lt;h1 id="title"&gt;Loading...&lt;/h1&gt;
+  &lt;div id="time"&gt;00:00&lt;/div&gt;
+  &lt;div id="label"&gt;&lt;/div&gt;
+  &lt;div class="row" id="presets"&gt;&lt;/div&gt;
+  &lt;div class="row"&gt;
+    &lt;button id="startBtn" class="solid" type="button"&gt;Start&lt;/button&gt;
+    &lt;button id="pauseBtn" type="button"&gt;Pause&lt;/button&gt;
+    &lt;button id="resetBtn" type="button"&gt;Reset&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;!-- PASS 2: settings panel, opened by the gear button --&gt;
+  &lt;div id="panel" role="dialog" aria-label="Change presets"&gt;
+    &lt;div class="sheet"&gt;
+      &lt;h2&gt;Presets&lt;/h2&gt;
+      &lt;div id="rows"&gt;&lt;/div&gt;
+      &lt;button id="addBtn" type="button"&gt;+ Add a preset&lt;/button&gt;
+      &lt;p class="msg" id="panelMsg"&gt;&lt;/p&gt;
+      &lt;div class="actions"&gt;
+        &lt;button id="cancelBtn" type="button"&gt;Cancel&lt;/button&gt;
+        &lt;button id="saveBtn" class="save" type="button"&gt;Save&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+&lt;script&gt;
+  let data = { presets: [] };     // settings and presets from the Sheet
+  let chosen = null;              // the preset that's selected
+  let totalMs = 0;                // length of the chosen preset
+  let leftMs = 0;                 // time left when paused
+  let endAt = 0;                  // the clock time when it hits zero, while running
+  let ticker = null;
+  let audio = null;
+
+  const $ = function (id) { return document.getElementById(id); };
+
+  // Ask Code.gs for the settings and presets when the page opens.
+  google.script.run
+    .withSuccessHandler(function (result) {
+      data = result;
+      $('title').textContent = data.title;
+      document.documentElement.style.setProperty('--theme', data.color);
+      document.documentElement.style.setProperty('--ink', isLight(data.color) ? '#13213A' : '#ffffff');
+      drawPresets();
+      if (data.presets.length) choose(data.presets[0]);
+    })
+    .withFailureHandler(showError)
+    .getTimerData();
+
+  function showError(err) {
+    $('title').textContent = '';
+    const box = document.createElement('div');
+    box.className = 'error';
+    box.textContent = err.message || 'Something went wrong. Reload the page.';
+    $('title').appendChild(box);
+  }
+
+  // One button per preset.
+  function drawPresets() {
+    const row = $('presets');
+    row.innerHTML = '';
+    data.presets.forEach(function (p) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = p.name + ' · ' + p.minutes;
+      b.className = chosen &amp;&amp; chosen.name === p.name ? 'chosen' : '';
+      b.addEventListener('click', function () { choose(p); });
+      row.appendChild(b);
+    });
+  }
+
+  function choose(p) {
+    stop();
+    chosen = p;
+    totalMs = leftMs = Math.round(p.minutes * 60000);
+    $('label').textContent = p.name;
+    document.body.classList.remove('done', 'warning');
+    drawPresets();
+    show(leftMs);
+  }
+
+  // Count down to a fixed end time, so the timer stays right even if you switch tabs.
+  function start() {
+    if (ticker || leftMs &lt;= 0) return;
+    unlockSound();
+    document.body.classList.remove('done');
+    endAt = Date.now() + leftMs;
+    ticker = setInterval(tick, 200);
+    tick();
+  }
+
+  function tick() {
+    leftMs = Math.max(0, endAt - Date.now());
+    show(leftMs);
+    document.body.classList.toggle('warning', leftMs &gt; 0 &amp;&amp; leftMs &lt;= 60000);
+    if (leftMs === 0) {
+      stop();
+      document.body.classList.remove('warning');
+      document.body.classList.add('done');
+      playSound();
+    }
+  }
+
+  function stop() {
+    clearInterval(ticker);
+    ticker = null;
+  }
+
+  function pause() {
+    if (!ticker) return;
+    leftMs = Math.max(0, endAt - Date.now());
+    stop();
+  }
+
+  function reset() {
+    stop();
+    leftMs = totalMs;
+    document.body.classList.remove('done', 'warning');
+    show(leftMs);
+  }
+
+  // Shows time as MM:SS, rounding up so it reads 00:01 until the very end.
+  function show(ms) {
+    const secs = Math.ceil(ms / 1000);
+    $('time').textContent = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+  }
+
+  // Browsers only allow sound after a click, so the Start button turns it on.
+  function unlockSound() {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  }
+
+  // Makes the sound with the browser's built-in audio. No sound files needed.
+  function playSound() {
+    if (!audio || /none/i.test(data.sound)) return;
+    const beep = /beep/i.test(data.sound);
+    const notes = beep ? [880, 880, 880] : [784, 988, 1175];   // three beeps, or a rising chime
+    notes.forEach(function (freq, i) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      const at = audio.currentTime + i * (beep ? 0.35 : 0.25);
+      osc.type = beep ? 'square' : 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.3, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + (beep ? 0.25 : 0.9));
+      osc.connect(gain).connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 1);
+    });
+  }
+
+  // True for light theme colors, so the text switches to dark and stays readable.
+  function isLight(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = n &gt;&gt; 16, g = (n &gt;&gt; 8) &amp; 255, b = n &amp; 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) &gt; 170;
+  }
+
+  function fullScreen() {
+    const el = document.documentElement;
+    if (document.fullscreenElement) return document.exitFullscreen();
+    const ask = el.requestFullscreen ? el.requestFullscreen() : null;
+    if (ask &amp;&amp; ask.catch) ask.catch(function () { alert('Press F11 to go full screen.'); });
+    else if (!ask) alert('Press F11 to go full screen.');
+  }
+
+  // ---------- PASS 2: the settings panel ----------
+
+  let draft = [];   // the presets being edited, until you click Save
+
+  function openPanel() {
+    draft = data.presets.map(function (p) { return { name: p.name, minutes: p.minutes }; });
+    $('panelMsg').textContent = '';
+    drawRows();
+    $('panel').classList.add('open');
+  }
+
+  function drawRows() {
+    const box = $('rows');
+    box.innerHTML = '';
+    draft.forEach(function (p, i) {
+      const row = document.createElement('div');
+      row.className = 'preset';
+      const name = document.createElement('input');
+      name.value = p.name; name.placeholder = 'Name'; name.setAttribute('aria-label', 'Preset name');
+      name.addEventListener('input', function () { p.name = name.value; });
+      const mins = document.createElement('input');
+      mins.type = 'number'; mins.min = '0.5'; mins.max = '180'; mins.step = '0.5';
+      mins.value = p.minutes; mins.setAttribute('aria-label', 'Minutes');
+      mins.addEventListener('input', function () { p.minutes = mins.value; });
+      row.append(name, mins,
+        smallButton('↑', 'Move up', function () { move(i, -1); }),
+        smallButton('↓', 'Move down', function () { move(i, 1); }),
+        smallButton('✕', 'Delete', function () { draft.splice(i, 1); drawRows(); }));
+      box.appendChild(row);
+    });
+  }
+
+  function smallButton(text, label, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text; b.title = label; b.setAttribute('aria-label', label);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function move(i, step) {
+    const j = i + step;
+    if (j &lt; 0 || j &gt;= draft.length) return;
+    const item = draft.splice(i, 1)[0];
+    draft.splice(j, 0, item);
+    drawRows();
+  }
+
+  function save() {
+    $('saveBtn').disabled = true;
+    $('saveBtn').textContent = 'Saving...';
+    google.script.run
+      .withSuccessHandler(function (presets) {
+        data.presets = presets;
+        $('panel').classList.remove('open');
+        // Keep the same preset selected if it still exists, picking up any new minutes,
+        // unless the timer is running.
+        const same = chosen &amp;&amp; presets.filter(function (p) { return p.name === chosen.name; })[0];
+        if (ticker &amp;&amp; same) { chosen = same; drawPresets(); }
+        else if (same) choose(same);
+        else if (presets.length) choose(presets[0]);
+        else drawPresets();
+        done();
+      })
+      .withFailureHandler(function (err) {
+        $('panelMsg').textContent = err.message || 'Could not save. Try again.';
+        done();
+      })
+      .savePresets(draft);
+    function done() { $('saveBtn').disabled = false; $('saveBtn').textContent = 'Save'; }
+  }
+
+  $('startBtn').addEventListener('click', start);
+  $('pauseBtn').addEventListener('click', pause);
+  $('resetBtn').addEventListener('click', reset);
+  $('fullBtn').addEventListener('click', fullScreen);
+  $('gearBtn').addEventListener('click', openPanel);
+  $('addBtn').addEventListener('click', function () { draft.push({ name: '', minutes: 5 }); drawRows(); });
+  $('cancelBtn').addEventListener('click', function () { $('panel').classList.remove('open'); });
+  $('saveBtn').addEventListener('click', save);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>The timer shows your unit title and its color.</li>
+    <li>A preset counts down to zero and plays your sound.</li>
+    <li>A preset you add on the page is still there after a reload.</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Do a pass 3 the same way: back up, then ask for one more feature, like a progress bar that shrinks as time runs out, or a "+1 minute" button. Paste both files and end with "Don't change anything else."</p>
+  <p>Up next in Module 5, the final module: a classroom scavenger hunt game with a live leaderboard, built from five files instead of two.</p>
+</section>
+<!-- LESSON:END -->
+<footer>Creating Your Own Custom Digital Tools · Erie 1 BOCES Technology Integrator's Forum</footer>
+
+</div>
+
+<script>
+// Copy buttons
+document.querySelectorAll('[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var pre = document.getElementById(btn.dataset.copy);
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1800); };
+    var selectIt = function () {
+      var range = document.createRange(); range.selectNodeContents(pre);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      btn.textContent = 'Press Ctrl+C';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pre.textContent).then(done, selectIt);
+    } else { selectIt(); }
+  });
+});
+
+// Step checkboxes, remembered in this browser only
+var KEY = 'tif-apps-script-m4-steps';
+var saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+document.querySelectorAll('.check input').forEach(function (box) {
+  var step = document.getElementById(box.dataset.step);
+  box.checked = !!saved[box.id];
+  step.classList.toggle('done', box.checked);
+  box.addEventListener('change', function () {
+    saved[box.id] = box.checked;
+    step.classList.toggle('done', box.checked);
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+  });
+});
+</script>

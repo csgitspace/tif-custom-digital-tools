@@ -1,0 +1,217 @@
+<!-- Module 4 lesson. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 4</div>
+  <h1>A Custom Unit Timer</h1>
+  <p class="lead">Build a timer for your interactive panel themed to the unit you're teaching, with your own presets, a chime at zero, and a settings panel that saves changes back to your Sheet.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>A brand-new project, built in two passes</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: Three new ideas</b><small>About 4 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your timer</b><small>About 11 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>Generic timers work, but this one is yours. It shows the unit you're teaching in that unit's color, has a button for each activity you actually do, and chimes when time is up. When the next unit starts, you change the Sheet, not the code.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the Settings and Presets tabs">
+      <div class="frame-bar"><span>Unit Timer</span><span>your Sheet</span></div>
+      <div class="sheet-wrap">
+        <table class="sheet" style="min-width:0">
+          <thead><tr><th class="rn"></th><th>Setting</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td class="rn">2</td><td>Unit title</td><td>Unit 3: Ecosystems</td></tr>
+            <tr><td class="rn">3</td><td>Theme color</td><td>#2E6B4F</td></tr>
+            <tr><td class="rn">4</td><td>Sound</td><td>Chime</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="frame-bar" style="border-top:1px solid var(--line);border-bottom:0"><span><b>Settings</b> · Presets</span><span>two tabs</span></div>
+    </div>
+    <div class="frame" aria-label="Preview of the timer">
+      <div class="frame-bar"><span>Index.html</span><span>on your interactive panel</span></div>
+      <div class="mock-form" style="background:#2E6B4F;color:#F7FBF8;justify-items:center;text-align:center">
+        <div style="font-weight:700;letter-spacing:.08em;font-size:.8em">UNIT 3: ECOSYSTEMS</div>
+        <div style="font-family:var(--mono);font-size:3em;font-weight:700;line-height:1">04:59</div>
+        <div style="font-weight:700">Lab</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;font-size:.8em">
+          <span style="border:1.5px solid #F7FBF8;border-radius:99px;padding:2px 10px">Warm-up · 5</span>
+          <span style="background:#F7FBF8;color:#2E6B4F;border-radius:99px;padding:2px 10px;font-weight:700">Lab · 20</span>
+          <span style="border:1.5px solid #F7FBF8;border-radius:99px;padding:2px 10px">Exit ticket · 3</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample unit for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: Three new ideas</h2><span class="time">About 4 minutes</span></div>
+
+  <h3>1. Your Sheet is the settings panel</h3>
+  <p>Anything you might want to change later goes in the Sheet: the unit title, the color, the sound and the presets. This project uses two tabs, <strong>Settings</strong> and <strong>Presets</strong>. Next unit? Change the Sheet, reload the timer, and you're done.</p>
+
+  <h3>2. Read and save, both ways</h3>
+  <p>Module 1 wrote to the Sheet. Module 2 read from it. This app does both, and that two-way pattern is behind most useful classroom tools.</p>
+  <div class="flow" aria-label="When the timer opens">
+    <span class="node">When it opens: Sheet</span><span class="arrow">→</span>
+    <span class="node"><code>Code.gs</code></span><span class="arrow">→</span>
+    <span class="node">Timer page</span>
+  </div>
+  <div class="flow" aria-label="When you edit presets">
+    <span class="node">When you edit: Timer page</span><span class="arrow">→</span>
+    <span class="node"><code>Code.gs</code></span><span class="arrow">→</span>
+    <span class="node">Sheet</span>
+  </div>
+  <p>A small settings panel on the timer page lets you add or change a preset without opening the Sheet. Code.gs saves it for next time.</p>
+
+  <h3>3. Build big apps in small passes</h3>
+  <p>This is the biggest build so far, so you won't ask for everything at once. If you do and something breaks, it's hard to tell which part went wrong. Two smaller asks, each tested, is faster overall.</p>
+  <div class="files">
+    <div class="file">
+      <div class="name">Pass 1</div>
+      <div class="role">A timer that works</div>
+      <p>Reads your settings and presets, counts down, and chimes. Test it before you go on.</p>
+    </div>
+    <div class="file">
+      <div class="name">Pass 2</div>
+      <div class="role">Add the settings panel</div>
+      <p>Edit and save presets from the page. Test it again.</p>
+    </div>
+  </div>
+  <p>Before pass 2, you'll copy your working code into a Google Doc. If pass 2 breaks something, you can paste the backup back in.</p>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your timer</h2><span class="time">About 11 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Set up your Sheet</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> and name the Sheet <strong>Unit Timer</strong>.</li>
+        <li>Rename the first tab <strong>Settings</strong>. Type <strong>Setting</strong> in A1 and <strong>Value</strong> in B1, then fill in these rows:</li>
+      </ol>
+      <dl class="settings">
+        <dt>Unit title</dt><dd>Your unit, like Unit 3: Ecosystems</dd>
+        <dt>Theme color</dt><dd>A color code, like #2E6B4F</dd>
+        <dt>Sound</dt><dd>Chime, Beep, or None</dd>
+      </dl>
+      <ol start="3">
+        <li>Add a second tab named <strong>Presets</strong>. Type <strong>Name</strong> in A1 and <strong>Minutes</strong> in B1, then one activity per row, like Warm-up / 5, Lab / 20, Exit ticket / 3. Add a 1-minute preset for testing.</li>
+      </ol>
+      <div class="note"><b>Spelling matters.</b> The code looks for tabs named exactly <strong>Settings</strong> and <strong>Presets</strong>. To find a color code, search Google for "color picker" and copy the code that starts with #.</div>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Pass 1: ask Gemini for a timer that works</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>In your Sheet, choose <span class="path">Extensions › Apps Script</span> and rename the project <strong>Unit Timer</strong>.</li>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> with your district Google account, start a new chat, and send this prompt:</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Pass 1 prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt1">Copy</button>
+        <pre id="prompt1">{{PROMPT_1}}</pre>
+      </div>
+      <p>Want your district's color? Put its hex code, like <code>#1E4D8C</code>, in Theme color. The timer uses whatever color is in your Sheet.</p>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Paste, deploy and test pass 1</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>Paste Gemini's <code>Code.gs</code> over the starter code. Add an HTML file named <strong>Index</strong> and paste Gemini's <code>Index.html</code>. Save.</li>
+        <li>Click <span class="path">Deploy › New deployment</span>, choose <strong>Web app</strong>, set <strong>Execute as: Me</strong> and <strong>Who has access: Only myself</strong>, then Deploy and Allow.</li>
+        <li>Open the Web app URL. Check that you see your unit title and color.</li>
+        <li>Choose your 1-minute preset and click <strong>Start</strong>. Let it run all the way to zero. It should turn the warning color, then flash and play your sound.</li>
+      </ol>
+      <div class="note"><b>Don't move on until pass 1 works.</b> If it doesn't, use "If something goes wrong" below, or paste the problem and your code into Gemini.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Back up your working code</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://docs.new" target="_blank" rel="noopener">docs.new</a> and name the Doc <strong>Unit Timer backup (pass 1)</strong>.</li>
+        <li>Copy all of <code>Code.gs</code> into it, then all of <code>Index.html</code> below it.</li>
+      </ol>
+      <p>If pass 2 breaks something, paste these back into Apps Script and deploy a new version. You're back to a working timer.</p>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Pass 2: ask for the settings panel</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>In the <strong>same Gemini chat</strong>, copy the prompt below.</li>
+        <li>Replace the two placeholders with your current <code>Code.gs</code> and <code>Index.html</code>, then send it.</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Pass 2 prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt2">Copy</button>
+        <pre id="prompt2">{{PROMPT_2}}</pre>
+      </div>
+      <div class="note"><b>"Don't change anything else."</b> That one sentence keeps Gemini from rewriting the parts that already work. Paste both files this time, because both will change.</div>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Replace both files and deploy a new version</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ol>
+        <li>Paste Gemini's new <code>Code.gs</code> and <code>Index.html</code> over your current ones. Save.</li>
+        <li>Click <span class="path">Deploy › Manage deployments</span>, the pencil icon, <strong>Version: New version</strong>, then <strong>Deploy</strong>. If Google asks you to authorize again, click Allow.</li>
+      </ol>
+    </li>
+
+    <li class="step" id="s7">
+      <div class="step-head"><span class="step-num">7</span><h3>Test pass 2</h3><label class="check"><input type="checkbox" id="c7" data-step="s7"> Done</label></div>
+      <ul>
+        <li>Reload your timer and open the settings panel with the gear button.</li>
+        <li>Add a new preset, like Read aloud / 10, and click <strong>Save</strong>. A new button should appear.</li>
+        <li>Reload the page. Your new preset should still be there, and it should be in the Presets tab of your Sheet.</li>
+        <li>Run a preset once more to make sure the timer and sound still work.</li>
+      </ul>
+      <p>Bookmark the link and use the full-screen button in class.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym">"Your Sheet needs a tab named…"</div><div class="fix">Rename your tabs to exactly <strong>Settings</strong> and <strong>Presets</strong>, then reload.</div></div>
+    <div class="snag"><div class="sym">No sound at zero</div><div class="fix">Click Start on the page first, because browsers block sound until you click. Check that Sound isn't set to None and that your interactive panel isn't muted.</div></div>
+    <div class="snag"><div class="sym">The timer runs slow or skips</div><div class="fix">Ask Gemini: "Make the timer count down to a fixed end time so it stays accurate when I switch tabs."</div></div>
+    <div class="snag"><div class="sym">The color didn't change</div><div class="fix">Theme color must be a code like <code>#2E6B4F</code>, with the # and six letters or numbers.</div></div>
+    <div class="snag"><div class="sym">A saved preset is missing</div><div class="fix">Reload, then check the Presets tab. Each preset needs a name and minutes between 0.5 and 180.</div></div>
+    <div class="snag"><div class="sym">Pass 2 broke the timer</div><div class="fix">Paste the error and both files into Gemini. Still broken? Paste your pass 1 backup back in, deploy a new version, and ask Chris.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here's a working version of both files after pass 2. It expects the Settings and Presets tabs from step 1. Paste each one into the matching file, save, and deploy.</p>
+      <div class="code">
+        <span class="label">Code.gs</span>
+        <button class="copy" type="button" data-copy="ref-code">Copy</button>
+        <pre id="ref-code">{{CODE_GS}}</pre>
+      </div>
+      <div class="code">
+        <span class="label">Index.html</span>
+        <button class="copy" type="button" data-copy="ref-index">Copy</button>
+        <pre id="ref-index">{{INDEX_HTML}}</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>The timer shows your unit title and its color.</li>
+    <li>A preset counts down to zero and plays your sound.</li>
+    <li>A preset you add on the page is still there after a reload.</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Do a pass 3 the same way: back up, then ask for one more feature, like a progress bar that shrinks as time runs out, or a "+1 minute" button. Paste both files and end with "Don't change anything else."</p>
+  <p>Up next in Module 5, the final module: a classroom scavenger hunt game with a live leaderboard, built from five files instead of two.</p>
+</section>
+<!-- LESSON:END -->

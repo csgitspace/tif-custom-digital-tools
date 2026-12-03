@@ -1,0 +1,42 @@
+MY CLASSROOM TOOL: PLAN
+
+The problem it solves
+(What do I do on paper, answer over and over, or keep track of in my head?)
+-
+
+THE FIVE QUESTIONS
+
+1. Who uses it?
+(Students, families, colleagues, or just me? On their own devices, or on my interactive panel?)
+-
+
+2. What do they do?
+(The one or two main actions, like "tap Sign out" or "pick a station.")
+-
+
+3. What gets saved?
+(These become the columns in my Sheet. Leave out anything I don't need.)
+-
+
+4. Who can open it?
+(Only myself, or Anyone within your district? Does any page need to be teacher-only?)
+-
+
+5. What's the smallest useful version?
+(The one thing it must do on day one. Everything else waits.)
+-
+
+FIT CHECK (you should be able to check every box)
+[ ] It stays inside Google, with no outside websites or services.
+[ ] Access is the smallest group that needs it.
+[ ] No real student information goes into Gemini.
+[ ] Version 1 could be built in an afternoon.
+[ ] It does NOT involve grades, health, IEP or 504, or discipline information. (If it does, talk with Chris before building.)
+
+MY VERSIONS
+Version 1 (it works):
+Version 2 (it's nice):
+Version 3 (extras):
+
+FILES (only for bigger ideas, like Module 5)
+-

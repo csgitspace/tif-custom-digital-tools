@@ -1,0 +1,624 @@
+<title>Your First Apps Script App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, with a lesson map up top and numbered build steps that can be ticked off. */
+:root {
+  /* district colors */
+  --paper: #F5F8FB;
+  --surface: #ffffff;
+  --ink: #13213A;
+  --muted: #5A6472;
+  --line: #D7E2EE;
+  --accent: #1E4D8C;
+  --accent-ink: #ffffff;
+  --accent-soft: #EAF1F8;
+  --note-bg: #fff6e0;
+  --note-line: #e8c977;
+  --note-ink: #5c4300;
+  --code-bg: #0E1F35;
+  --code-fg: #E8F0F8;
+  --code-dim: #7FB2DA;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+    --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+    --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+    --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F1622; --surface: #16202E; --ink: #E6EDF6; --muted: #A9B6C6; --line: #2A3A50;
+  --accent: #9CC3E6; --accent-ink: #13213A; --accent-soft: #18304D;
+  --note-bg: #2a2412; --note-line: #6b5a24; --note-ink: #f0dca0;
+  --code-bg: #0A121D; --code-fg: #E8F0F8; --code-dim: #88A9CC;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.6; padding-inline: 16px; padding-block: 0 64px; }
+.page { max-width: 760px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, kbd { font-family: var(--f-mono); font-size: 0.88em; }
+:not(pre) > code, kbd { background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; }
+kbd { border: 1px solid var(--line); background: var(--surface); }
+strong { font-weight: 700; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.eyebrow { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+
+/* Header */
+header { display: grid; gap: 14px; padding-block: 48px 28px; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.92rem; color: var(--muted); }
+.meta span::before { content: "•"; margin-right: 8px; color: var(--accent); }
+.meta span:first-child::before { content: none; }
+
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-block: 8px 8px; }
+.map a { display: grid; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.map a:hover { border-color: var(--accent); }
+.map b { font-family: var(--f-display); font-size: 1.05rem; }
+.map small { color: var(--muted); font-size: 0.88rem; }
+
+section { display: grid; gap: 18px; padding-block: 36px; border-top: 1px solid var(--line); }
+section > p, .prose { max-width: 66ch; }
+.part { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.part .time { font-size: 0.9rem; color: var(--muted); }
+
+/* Preview of the finished tool */
+.preview { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
+@media (max-width: 640px) { .preview { grid-template-columns: minmax(0, 1fr); } }
+.frame { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; min-width: 0; }
+.frame-bar { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); padding: 7px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.mock-form { padding: 16px; display: grid; gap: 8px; font-size: 0.88rem; }
+.mock-form .t { font-family: var(--f-display); font-weight: 800; font-size: 1.1rem; }
+.mock-form .f { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; color: var(--muted); font-size: 0.82rem; }
+.mock-form .f.tall { height: 46px; }
+.mock-form .btn { justify-self: start; background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 6px; padding: 5px 14px; margin-top: 4px; }
+.sheet-wrap { overflow-x: auto; }
+.sheet { border-collapse: collapse; font-size: 0.8rem; width: 100%; min-width: 380px; font-variant-numeric: tabular-nums; }
+.sheet th, .sheet td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; white-space: nowrap; }
+.sheet thead th { background: var(--accent-soft); font-weight: 700; }
+.sheet .rn { color: var(--muted); background: var(--paper); text-align: center; width: 28px; }
+.caption { font-size: 0.85rem; color: var(--muted); }
+
+/* Two files */
+.files { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.file { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 18px; display: grid; gap: 8px; align-content: start; }
+.file .name { font-family: var(--f-mono); font-weight: 600; font-size: 1.05rem; color: var(--accent); }
+.file .role { font-family: var(--f-display); font-weight: 600; font-size: 1.1rem; }
+.file p { color: var(--muted); font-size: 0.97rem; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.92rem; }
+.flow .node { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; }
+.flow .node code { background: none; padding: 0; }
+.flow .arrow { color: var(--accent); font-weight: 700; }
+.flow .bridge { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); }
+
+/* Why Apps Script */
+.whys { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px 28px; }
+.why { display: grid; gap: 6px; border-top: 3px solid var(--accent); padding-top: 12px; }
+.why p { color: var(--muted); font-size: 0.97rem; }
+
+/* Recipe */
+.recipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; counter-reset: r; }
+.recipe li { counter-increment: r; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; display: grid; gap: 2px; font-size: 0.93rem; }
+.recipe li::before { content: counter(r); font-family: var(--f-display); font-weight: 800; font-size: 1.4rem; color: var(--accent); line-height: 1; }
+.recipe b { font-weight: 700; }
+
+/* Build steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.step { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 20px; display: grid; gap: 12px; min-width: 0; }
+.step.done { border-color: var(--accent); }
+.step-head { display: flex; align-items: center; gap: 12px; }
+.step-num { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-family: var(--f-display); font-weight: 800; }
+.step.done .step-num { background: var(--accent); color: var(--accent-ink); }
+.step-head h3 { flex: 1; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.step ol, .step ul { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.step p { max-width: 66ch; }
+.path { font-family: var(--f-mono); font-size: 0.86rem; background: var(--accent-soft); padding: 2px 8px; border-radius: 4px; }
+
+.note { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 10px; padding: 12px 14px; font-size: 0.95rem; }
+.note b { font-weight: 700; }
+
+/* Code + prompt blocks */
+.code { position: relative; min-width: 0; }
+.code pre { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 10px; padding: 16px; padding-top: 40px; overflow-x: auto; font-family: var(--f-mono); font-size: 0.82rem; line-height: 1.55; }
+.code .label { position: absolute; top: 10px; left: 16px; font-family: var(--f-mono); font-size: 0.75rem; color: var(--code-dim); }
+.code.prompt pre { white-space: pre-wrap; font-size: 0.86rem; }
+.copy { position: absolute; top: 7px; right: 8px; font: 600 0.8rem var(--f-body); background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+
+/* Settings table */
+.settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; font-size: 0.95rem; }
+.settings dt { color: var(--muted); }
+.settings dd { margin: 0; font-weight: 700; }
+
+/* Troubleshooting */
+.snags { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.snag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 4px 20px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.snag:first-child { border-top: 0; }
+.snag .sym { font-weight: 700; }
+.snag .fix { color: var(--muted); font-size: 0.96rem; }
+@media (max-width: 600px) { .snag { grid-template-columns: minmax(0, 1fr); } }
+
+details { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+details summary { cursor: pointer; padding: 14px 18px; font-weight: 700; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .inside { padding: 16px; display: grid; gap: 14px; }
+
+.done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.done-list li { display: flex; gap: 10px; align-items: baseline; }
+.done-list li::before { content: "✓"; color: var(--accent); font-weight: 700; }
+
+footer { padding-top: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .step, .map a { transition: border-color .15s; }
+}
+</style>
+
+<div class="page">
+
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 1</div>
+  <h1>Your First Apps Script App</h1>
+  <p class="lead">Learn how an Apps Script app is put together, then build a "Tell Me About Yourself" form for your classroom that saves every answer to your own Google Sheet.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>You'll need your district Google account</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: How it works</b><small>About 5 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your form</b><small>About 10 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>A simple web page your students open from a link. They answer a few questions, click Submit, and their answers show up as a new row in a Google Sheet that only you can see. It does the same job as a Google Form, but you control every part of it, and the skills carry over to any tool you want to build later.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the form students see">
+      <div class="frame-bar"><span>Index.html</span><span>what students see</span></div>
+      <div class="mock-form">
+        <div class="t">Tell Me About Yourself</div>
+        <div>Full name *</div><div class="f">Jordan Lee</div>
+        <div>What should I call you?</div><div class="f">Jo</div>
+        <div>One thing you want me to know</div><div class="f tall">I play trumpet in the jazz band.</div>
+        <div class="btn">Submit</div>
+      </div>
+    </div>
+    <div class="frame" aria-label="Preview of the Google Sheet you see">
+      <div class="frame-bar"><span>Your Google Sheet</span><span>what you see</span></div>
+      <div class="sheet-wrap">
+        <table class="sheet">
+          <thead><tr><th class="rn"></th><th>Timestamp</th><th>Full name</th><th>Call me</th><th>Favorite subject</th></tr></thead>
+          <tbody>
+            <tr><td class="rn">2</td><td>9/8/2026 8:41</td><td>Sam Patel</td><td>Sam</td><td>Science</td></tr>
+            <tr><td class="rn">3</td><td>9/8/2026 8:43</td><td>Riley Moore</td><td></td><td>Art</td></tr>
+            <tr><td class="rn">4</td><td>9/8/2026 8:44</td><td>Jordan Lee</td><td>Jo</td><td>Music</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample data for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: How it works</h2><span class="time">About 5 minutes</span></div>
+
+  <h3>What is Apps Script?</h3>
+  <p>Google Apps Script is a way to write small programs that work with the Google tools you already use, like Sheets, Docs, Gmail, Calendar, and Drive. It's built into your Google account. There's nothing to download, and the code runs on Google's servers.</p>
+
+  <h3>Every app needs two files</h3>
+  <p>Almost every classroom tool you build in this course has the same two pieces.</p>
+  <div class="files">
+    <div class="file">
+      <div class="name">Code.gs</div>
+      <div class="role">The brain</div>
+      <p>Describes how your data should behave. When a student clicks Submit, Code.gs decides what to do with their answers. In this project, it writes them to a new row in your Sheet. Students never see this file.</p>
+    </div>
+    <div class="file">
+      <div class="name">Index.html</div>
+      <div class="role">The face</div>
+      <p>The web page people see and interact with: the questions, the boxes they type in, the Submit button, and the thank-you message. It sits on top of your Google Sheet so students can add to it without ever opening it.</p>
+    </div>
+  </div>
+  <p>Here's how a student's answer travels:</p>
+  <div class="flow" aria-label="How an answer travels from student to Sheet">
+    <span class="node">Student fills out <code>Index.html</code></span>
+    <span class="arrow">→</span>
+    <span class="bridge">google.script.run</span>
+    <span class="arrow">→</span>
+    <span class="node"><code>Code.gs</code> receives it</span>
+    <span class="arrow">→</span>
+    <span class="node">New row in your Sheet</span>
+  </div>
+  <p>Your <strong>Google Sheet</strong> is the third piece. It's where your app stores its data. You start every project with a blank Sheet, and the app fills it in as people use it.</p>
+
+  <h3>Why build with Apps Script in your district?</h3>
+  <div class="whys">
+    <div class="why">
+      <h3>It's already in our domain</h3>
+      <p>You sign in with your district Google account. Your app, its code, and its data all live in your own Google Drive, next to everything else you already use.</p>
+    </div>
+    <div class="why">
+      <h3>It's free</h3>
+      <p>Apps Script comes with Google Workspace for Education. There are no subscriptions, no per-student fees, and no free trial that expires.</p>
+    </div>
+    <div class="why">
+      <h3>Student data stays in your district</h3>
+      <p>Student answers never leave your district's Google Workspace, which is already covered by your district's agreement with Google. Because you aren't handing data to a new company, there's usually no new Ed Law 2-d agreement to request. Check with your district's data privacy officer to be sure.</p>
+    </div>
+    <div class="why">
+      <h3>You don't have to be a programmer</h3>
+      <p>Gemini is part of Google Workspace for Education. If your district has it turned off, use the AI assistant your district has approved; the prompts work the same way. You describe what you want in plain English, and the AI writes the code. Your job is to copy it into place and try it out.</p>
+    </div>
+  </div>
+
+  <h3>The recipe for every project</h3>
+  <p>Every project in this course follows the same five steps.</p>
+  <ol class="recipe">
+    <li><b>Start a blank Sheet</b>Where your data lives</li>
+    <li><b>Open Apps Script</b>From inside the Sheet</li>
+    <li><b>Ask Gemini</b>For Code.gs and Index.html</li>
+    <li><b>Paste the files</b>Into the Apps Script editor</li>
+    <li><b>Deploy</b>And share your link</li>
+  </ol>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your form</h2><span class="time">About 10 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Start a blank Google Sheet</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Go to <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a> while signed in with your district Google account. It opens a new blank Sheet.</li>
+        <li>Click <strong>Untitled spreadsheet</strong> at the top left and name it <strong>Tell Me About Yourself (responses)</strong>.</li>
+      </ol>
+      <p>Leave it empty. Your app will add the column headers the first time someone submits.</p>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Open Apps Script from your Sheet</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>In the Sheet's menu, choose <span class="path">Extensions › Apps Script</span>. The Apps Script editor opens in a new tab.</li>
+        <li>Click <strong>Untitled project</strong> at the top and rename it <strong>Tell Me About Yourself</strong>.</li>
+      </ol>
+      <p>You'll see a file called <code>Code.gs</code> with a few lines of starter code. Opening Apps Script from inside the Sheet connects the two, so your code knows which Sheet to save to.</p>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Ask Gemini to write the code</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> in another tab. Check that you're signed in with your district Google account.</li>
+        <li>Copy the prompt below, paste it into Gemini, and send it.</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt">Copy</button>
+        <pre id="prompt">I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu). Please write two files for me: Code.gs and Index.html.
+
+The app is a "Tell Me About Yourself" form for my students. It should ask:
+- Full name (required)
+- What should I call you?
+- Favorite subject (dropdown: English, Math, Science, Social Studies, Art, Music, Physical Education, Other)
+- What do you like to do outside of school?
+- I learn best when... (dropdown: I see it, I hear it, I try it myself, A mix of these)
+- One thing you want me to know about you
+
+Code.gs should:
+- Have a doGet() function that shows the page from the HTML file named "Index".
+- Have a function that saves each submission as a new row in the first sheet of the spreadsheet this script is attached to (use SpreadsheetApp.getActiveSpreadsheet()).
+- Add a header row the first time, if the sheet is empty, with a Timestamp column first.
+
+Index.html should:
+- Be a friendly, mobile-friendly form using only plain HTML, CSS, and JavaScript (no outside libraries).
+- Use google.script.run to send the answers to Code.gs.
+- Disable the Submit button while saving, show a thank-you message when it's done, and include a button to submit another response.
+- Show a clear error message if something goes wrong.
+
+Keep the code simple and add short comments a beginner can follow. Put each file in its own code block and tell me exactly what to name each file.</pre>
+      </div>
+      <p>Gemini will reply with two blocks of code, one for each file. Feel free to change the questions in the prompt to fit your class before you send it.</p>
+      <div class="note"><b>Keep student information out of Gemini.</b> Describe what you want the tool to do, but never paste in real student names, grades, or answers. Gemini only needs to know what the tool should do. It never needs your students' actual data.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Paste the two files into Apps Script</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <p><strong>Code.gs</strong></p>
+      <ol>
+        <li>In Gemini, click the copy button on the <code>Code.gs</code> block.</li>
+        <li>In the Apps Script editor, click inside <code>Code.gs</code>, press <kbd>Ctrl</kbd>+<kbd>A</kbd> to select the starter code, and paste over it.</li>
+      </ol>
+      <p><strong>Index.html</strong></p>
+      <ol>
+        <li>In the editor's left sidebar, click the <strong>+</strong> next to <strong>Files</strong> and choose <strong>HTML</strong>.</li>
+        <li>Name it <strong>Index</strong>, with a capital I. Apps Script adds <code>.html</code> for you.</li>
+        <li>Select all the starter code in the new file, then paste Gemini's <code>Index.html</code> code over it.</li>
+      </ol>
+      <p>Click the <strong>Save</strong> icon (or press <kbd>Ctrl</kbd>+<kbd>S</kbd>).</p>
+      <div class="note"><b>The file name matters.</b> Code.gs looks for a page called <code>Index</code>. If Gemini's code uses a different name, rename your file to match what the code says.</div>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Deploy your app</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <p>Deploying turns your code into a working web page with its own link.</p>
+      <ol>
+        <li>Click the blue <strong>Deploy</strong> button at the top right, then <strong>New deployment</strong>.</li>
+        <li>Click the gear icon next to <strong>Select type</strong> and choose <strong>Web app</strong>.</li>
+        <li>Fill in the settings:</li>
+      </ol>
+      <dl class="settings">
+        <dt>Description</dt><dd>Version 1</dd>
+        <dt>Execute as</dt><dd>Me (your email)</dd>
+        <dt>Who has access</dt><dd>Anyone within your district</dd>
+      </dl>
+      <ol start="4">
+        <li>Click <strong>Deploy</strong>, then <strong>Authorize access</strong>, and choose your district Google account.</li>
+        <li>Google lists what your app is allowed to do, such as editing your spreadsheets. Click <strong>Allow</strong>.</li>
+        <li>Copy the <strong>Web app URL</strong>. That's the link to your form.</li>
+      </ol>
+      <div class="note"><b>If you see "Google hasn't verified this app,"</b> that's normal for an app you just wrote yourself. Click <strong>Advanced</strong>, then <strong>Go to Tell Me About Yourself</strong>, then <strong>Allow</strong>. You're giving your own code permission to use your own Sheet.</div>
+      <div class="note"><b>Choose "Anyone within" your district, not "Anyone."</b> The option shows your district's name. That way only people signed in to a district account can open your form, and your students' answers stay inside the district.</div>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Test it, then share it</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ol>
+        <li>Paste your Web app URL into a new tab. Your form appears.</li>
+        <li>Fill it out as if you were a student and click <strong>Submit</strong>.</li>
+        <li>Switch to your Sheet tab. You should see a header row and your test answer in row 2.</li>
+      </ol>
+      <p>Once it works, share the link with your students however you normally do, such as in a Google Classroom post or on a slide. To start fresh before class, delete your test row from the Sheet.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <p>Almost everyone hits at least one of these the first time.</p>
+  <div class="snags">
+    <div class="snag"><div class="sym">You get an error message</div><div class="fix">Copy the whole message and paste it into Gemini with: "I got this error in my Apps Script project. How do I fix it?" Then paste in the code from the file it mentions.</div></div>
+    <div class="snag"><div class="sym">"No HTML file named Index was found"</div><div class="fix">Your HTML file is named something else. Rename it to <code>Index</code> in the sidebar (click the three dots next to the file name, then Rename).</div></div>
+    <div class="snag"><div class="sym">"Script function not found: doGet"</div><div class="fix">Your Code.gs didn't save, or the code is missing the <code>doGet</code> function. Paste Code.gs in again, save, and deploy a new version.</div></div>
+    <div class="snag"><div class="sym">You changed the code, but the link still shows the old version</div><div class="fix">Every change needs a new version. Go to <span class="path">Deploy › Manage deployments</span>, click the pencil icon, set <strong>Version</strong> to <strong>New version</strong>, and click <strong>Deploy</strong>. Your link stays the same.</div></div>
+    <div class="snag"><div class="sym">Students see "You need access" or a sign-in page</div><div class="fix">They need to be signed in to Chrome or Google with their school account. Also check that "Who has access" is set to Anyone within your district.</div></div>
+    <div class="snag"><div class="sym">Submit works, but nothing shows in the Sheet</div><div class="fix">Make sure you opened Apps Script from <em>inside</em> the Sheet (step 2). If you started from script.google.com instead, the project isn't connected to a Sheet. Start again from step 1.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here is a working version of both files. Paste each one into the matching file in Apps Script, save, and deploy. Read the comments, the lines that start with <code>//</code>, to see what each part does.</p>
+      <div class="code">
+        <span class="label">Code.gs</span>
+        <button class="copy" type="button" data-copy="ref-code">Copy</button>
+        <pre id="ref-code">/**
+ * Tell Me About Yourself — a Google Form replacement built with Apps Script.
+ *
+ * Code.gs is the "brain" of the app. It decides what happens to the data.
+ * It runs on Google's servers, inside your Google account.
+ */
+
+// The questions, in the order they appear as columns in your Sheet.
+const HEADERS = ['Timestamp', 'Full name', 'Call me', 'Favorite subject',
+                 'Outside of school', 'I learn best when', 'One thing to know'];
+
+// Runs when someone opens your web app link. It sends them the Index.html page.
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Tell Me About Yourself')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// Runs when a student clicks Submit. It adds one new row to the Sheet.
+function saveResponse(form) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+
+  // First submission ever? Add the column headers.
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(HEADERS);
+    sheet.setFrozenRows(1);
+  }
+
+  if (!clean_(form.fullName)) {
+    throw new Error('Please enter your name.');
+  }
+
+  sheet.appendRow([
+    new Date(),
+    clean_(form.fullName),
+    clean_(form.callMe),
+    clean_(form.subject),
+    clean_(form.outside),
+    clean_(form.learnBest),
+    clean_(form.oneThing)
+  ]);
+
+  return 'Thanks, ' + (clean_(form.callMe) || clean_(form.fullName)) + '!';
+}
+
+// Tidies up an answer before it goes in the Sheet: trims spaces, limits length,
+// and stops an answer that starts with "=" from being treated as a formula.
+function clean_(value) {
+  let text = String(value || '').trim().substring(0, 1000);
+  if (/^[=+\-@]/.test(text)) text = "'" + text;
+  return text;
+}</pre>
+      </div>
+      <div class="code">
+        <span class="label">Index.html</span>
+        <button class="copy" type="button" data-copy="ref-index">Copy</button>
+        <pre id="ref-index">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+&lt;base target="_top"&gt;
+&lt;!-- Index.html is the "face" of the app: the page students see and type into. --&gt;
+&lt;style&gt;
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef2f7; color: #1f2937; }
+  .card { max-width: 560px; margin: 24px auto; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  p.sub { margin: 0 0 18px; color: #6b7280; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; border: 1px solid #cbd5e1; border-radius: 8px; }
+  textarea { min-height: 80px; resize: vertical; }
+  button { margin-top: 20px; padding: 12px 20px; font: inherit; font-weight: 600; color: #fff; background: #1a73e8; border: 0; border-radius: 8px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .error { color: #b91c1c; font-weight: 600; }
+  .hidden { display: none; }
+  @media (max-width: 600px) { .card { margin: 0; border-radius: 0; min-height: 100vh; } }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class="card"&gt;
+
+  &lt;!-- The form. Each "name" below becomes form.name in Code.gs. --&gt;
+  &lt;form id="aboutForm"&gt;
+    &lt;h1&gt;Tell Me About Yourself&lt;/h1&gt;
+    &lt;p class="sub"&gt;Help me get to know you. Only your teacher will see your answers.&lt;/p&gt;
+
+    &lt;label for="fullName"&gt;Full name *&lt;/label&gt;
+    &lt;input id="fullName" name="fullName" required&gt;
+
+    &lt;label for="callMe"&gt;What should I call you?&lt;/label&gt;
+    &lt;input id="callMe" name="callMe" placeholder="A nickname or preferred name"&gt;
+
+    &lt;label for="subject"&gt;Favorite subject&lt;/label&gt;
+    &lt;select id="subject" name="subject"&gt;
+      &lt;option value=""&gt;Choose one&lt;/option&gt;
+      &lt;option&gt;English&lt;/option&gt;&lt;option&gt;Math&lt;/option&gt;&lt;option&gt;Science&lt;/option&gt;
+      &lt;option&gt;Social Studies&lt;/option&gt;&lt;option&gt;Art&lt;/option&gt;&lt;option&gt;Music&lt;/option&gt;
+      &lt;option&gt;Physical Education&lt;/option&gt;&lt;option&gt;Other&lt;/option&gt;
+    &lt;/select&gt;
+
+    &lt;label for="outside"&gt;What do you like to do outside of school?&lt;/label&gt;
+    &lt;textarea id="outside" name="outside"&gt;&lt;/textarea&gt;
+
+    &lt;label for="learnBest"&gt;I learn best when...&lt;/label&gt;
+    &lt;select id="learnBest" name="learnBest"&gt;
+      &lt;option value=""&gt;Choose one&lt;/option&gt;
+      &lt;option&gt;I see it&lt;/option&gt;&lt;option&gt;I hear it&lt;/option&gt;
+      &lt;option&gt;I try it myself&lt;/option&gt;&lt;option&gt;A mix of these&lt;/option&gt;
+    &lt;/select&gt;
+
+    &lt;label for="oneThing"&gt;One thing you want me to know about you&lt;/label&gt;
+    &lt;textarea id="oneThing" name="oneThing"&gt;&lt;/textarea&gt;
+
+    &lt;button id="submitBtn" type="submit"&gt;Submit&lt;/button&gt;
+    &lt;p id="error" class="error"&gt;&lt;/p&gt;
+  &lt;/form&gt;
+
+  &lt;!-- Shown after a successful submit. --&gt;
+  &lt;div id="thanks" class="hidden"&gt;
+    &lt;h1 id="thanksText"&gt;Thanks!&lt;/h1&gt;
+    &lt;p class="sub"&gt;Your answers were saved.&lt;/p&gt;
+    &lt;button type="button" onclick="startOver()"&gt;Submit another response&lt;/button&gt;
+  &lt;/div&gt;
+
+&lt;/div&gt;
+
+&lt;script&gt;
+  const form = document.getElementById('aboutForm');
+  const button = document.getElementById('submitBtn');
+  const error = document.getElementById('error');
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();          // stay on this page instead of reloading
+    button.disabled = true;
+    button.textContent = 'Saving...';
+    error.textContent = '';
+
+    // google.script.run is the bridge from this page to Code.gs.
+    // It calls saveResponse() and passes it everything in the form.
+    google.script.run
+      .withSuccessHandler(function (message) {
+        document.getElementById('thanksText').textContent = message;
+        form.classList.add('hidden');
+        document.getElementById('thanks').classList.remove('hidden');
+      })
+      .withFailureHandler(function (err) {
+        error.textContent = err.message || 'Something went wrong. Please try again.';
+        button.disabled = false;
+        button.textContent = 'Submit';
+      })
+      .saveResponse(form);
+  });
+
+  function startOver() {
+    form.reset();
+    button.disabled = false;
+    button.textContent = 'Submit';
+    document.getElementById('thanks').classList.add('hidden');
+    form.classList.remove('hidden');
+  }
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>You have a Web app link that opens your form.</li>
+    <li>Your Sheet has a header row and at least one test answer.</li>
+    <li>You can explain which file is the brain (Code.gs) and which is the face (Index.html).</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Go back to your Gemini chat and ask: "Add a question asking what my students' favorite book is. Give me the complete updated Code.gs and Index.html." Paste in the new code and deploy a new version. That's how every change works: describe it, paste it, deploy.</p>
+  <p>Want it in your district's colors with your logo? Open the District Brand Kit and add its prompt to your Gemini chat.</p>
+</section>
+<!-- LESSON:END -->
+
+<footer>Creating Your Own Custom Digital Tools · Erie 1 BOCES Technology Integrator's Forum</footer>
+
+</div>
+
+<script>
+// Copy buttons
+document.querySelectorAll('[data-copy]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var pre = document.getElementById(btn.dataset.copy);
+    var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1800); };
+    var selectIt = function () {
+      var range = document.createRange(); range.selectNodeContents(pre);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      btn.textContent = 'Press Ctrl+C';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pre.textContent).then(done, selectIt);
+    } else { selectIt(); }
+  });
+});
+
+// Step checkboxes, remembered in this browser only
+var KEY = 'tif-apps-script-m1-steps';
+var saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+document.querySelectorAll('.check input').forEach(function (box) {
+  var step = document.getElementById(box.dataset.step);
+  box.checked = !!saved[box.id];
+  step.classList.toggle('done', box.checked);
+  box.addEventListener('change', function () {
+    saved[box.id] = box.checked;
+    step.classList.toggle('done', box.checked);
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+  });
+});
+</script>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<?!= include('Styles') ?>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <button class="brand" type="button" data-go="home" aria-label="Course home">
+      <img src="<?= logoUrl ?>" alt="">
+      <span style="min-width:0">
+        <span class="eyebrow"><?= schoolName ?></span>
+        <strong><?= courseTitle ?></strong>
+      </span>
+    </button>
+    <nav class="nav" id="nav" aria-label="Course">
+      <button type="button" data-go="home">Home</button>
+      <button type="button" data-go="discussion">Discussion</button>
+      <button type="button" data-go="questions">My questions</button>
+      <button type="button" data-go="style-kit">Brand Kit</button>
+      <button type="button" data-go="admin" id="nav-admin" hidden>Instructor</button>
+    </nav>
+  </div>
+</header>
+
+<main id="app">
+  <p class="loading">Loading the course…</p>
+</main>
+
+<!-- The Brand Kit page. Its content lives in StyleKit.html. -->
+<template id="style-kit-template"><?!= include('StyleKit') ?></template>
+
+<?!= include('Script') ?>
+</body>
+</html>

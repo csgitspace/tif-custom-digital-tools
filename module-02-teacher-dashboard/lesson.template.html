@@ -1,0 +1,210 @@
+<!-- Module 2 lesson. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Module 2</div>
+  <h1>A Teacher Dashboard for Your Form</h1>
+  <p class="lead">Add a private reports page to your Module 1 "Tell Me About Yourself" form. It shows how many students answered, charts their favorite subjects, and gives you a searchable card for each student. Only you can open it.</p>
+  <div class="meta"><span>About 15 minutes</span><span>Work at your own pace</span><span>You'll need your Module 1 Sheet and Apps Script project</span></div>
+  <nav class="map" aria-label="Lesson parts">
+    <a href="#learn"><b>Part 1: Three new ideas</b><small>About 4 minutes of reading</small></a>
+    <a href="#build"><b>Part 2: Build your dashboard</b><small>About 11 minutes, hands on</small></a>
+  </nav>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll build</h2>
+  <p>You're adding a second page to the app you built in Module 1. Your students keep using the same link and the same form. You get a new link, ending in <code>?page=admin</code>, that opens a dashboard summarizing everything they've told you.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of the form students see">
+      <div class="frame-bar"><span>…/exec</span><span>what students see</span></div>
+      <div class="mock-form">
+        <div class="t">Tell Me About Yourself</div>
+        <div>Full name *</div><div class="f">Jordan Lee</div>
+        <div>Favorite subject</div><div class="f">Music</div>
+        <div class="btn">Submit</div>
+      </div>
+    </div>
+    <div class="frame" aria-label="Preview of the teacher dashboard">
+      <div class="frame-bar"><span>…/exec?page=admin</span><span>what you see</span></div>
+      <div class="mock-form">
+        <div class="t">Teacher Dashboard</div>
+        <div><b style="font-size:1.6em">24</b> responses</div>
+        <div style="display:grid;grid-template-columns:70px 1fr 20px;gap:4px 8px;align-items:center">
+          <span>Science</span><span style="height:12px;width:100%;background:#1E4D8C;border-radius:3px"></span><span>8</span>
+          <span>Math</span><span style="height:12px;width:75%;background:#1E4D8C;border-radius:3px"></span><span>6</span>
+          <span>Art</span><span style="height:12px;width:50%;background:#1E4D8C;border-radius:3px"></span><span>4</span>
+          <span>English</span><span style="height:12px;width:38%;background:#1E4D8C;border-radius:3px"></span><span>3</span>
+        </div>
+        <div class="f">🔍 Search by name</div>
+        <div class="f tall"><b>Sam Patel</b> · Science · learns best by trying it</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample data for illustration.</p>
+</section>
+
+<section id="learn" aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">Part 1: Three new ideas</h2><span class="time">About 4 minutes</span></div>
+
+  <h3>1. In Module 1 your app wrote. Now it reads.</h3>
+  <p>In Module 1, answers traveled one way: from the form into your Sheet. Now Code.gs gets a second job. It reads every row back out and hands a summary to a new page, <code>Admin.html</code>.</p>
+  <div class="flow" aria-label="How the dashboard gets its data">
+    <span class="node">Your Sheet</span>
+    <span class="arrow">→</span>
+    <span class="node"><code>Code.gs</code> reads and counts</span>
+    <span class="arrow">→</span>
+    <span class="bridge">google.script.run</span>
+    <span class="arrow">→</span>
+    <span class="node"><code>Admin.html</code> shows it</span>
+  </div>
+
+  <h3>2. One app, two pages</h3>
+  <p>Your app still has one link. What comes after the question mark tells Code.gs which page to show.</p>
+  <div class="sheet-wrap">
+    <table class="sheet">
+      <thead><tr><th>The link ends with…</th><th>Code.gs shows</th><th>For</th></tr></thead>
+      <tbody>
+        <tr><td><code>…/exec</code></td><td>Index.html</td><td>Your students</td></tr>
+        <tr><td><code>…/exec?page=admin</code></td><td>Admin.html</td><td>You</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Your students don't need a new link, and the form works exactly like before.</p>
+
+  <h3>3. Only you can open the reports</h3>
+  <p>Hiding a link isn't the same as protecting it, because a student could guess <code>?page=admin</code>. So Code.gs checks which district account is signed in before it shows the dashboard or sends any answers. If it's you, you see the dashboard. Anyone else sees "This page is for the teacher."</p>
+  <p>The check runs on Google's servers, where students can't change it. It works because your app is set to <strong>Anyone within your district</strong>, so everyone who opens it is signed in.</p>
+
+  <h3>The recipe, version 2: change an app you already have</h3>
+  <p>Most real work is improving something that already exists. Gemini can't see your project, so the big habit in this module is to <strong>show Gemini the code you already have</strong>. Then it changes your code instead of guessing.</p>
+  <ol class="recipe">
+    <li><b>Open your project</b>From your Module 1 Sheet</li>
+    <li><b>Copy your Code.gs</b>Gemini needs to see it</li>
+    <li><b>Ask Gemini</b>The prompt plus your code</li>
+    <li><b>Replace and add</b>New Code.gs, new Admin.html</li>
+    <li><b>New version</b>Same link as before</li>
+  </ol>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Part 2: Build your dashboard</h2><span class="time">About 11 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Open your Module 1 project</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <ol>
+        <li>Open your <strong>Tell Me About Yourself (responses)</strong> Sheet from Google Drive.</li>
+        <li>Choose <span class="path">Extensions › Apps Script</span>. Your project opens with <code>Code.gs</code> and <code>Index.html</code>.</li>
+        <li>Open your form link and submit three or four test answers, so your dashboard has something to show.</li>
+      </ol>
+      <div class="note"><b>No Module 1 project yet?</b> Finish Module 1 first, or open its lesson and use the finished code under "Still stuck?"</div>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Copy your current Code.gs</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>Click <code>Code.gs</code> in the left sidebar.</li>
+        <li>Click inside the code, press <kbd>Ctrl</kbd>+<kbd>A</kbd> to select all of it, then <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy it.</li>
+      </ol>
+      <p>You'll paste it into Gemini in the next step, so Gemini builds on what you already have.</p>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Ask Gemini for the dashboard</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>Open <a href="https://gemini.google.com" target="_blank" rel="noopener">gemini.google.com</a> with your district Google account. If your Module 1 chat is still there, you can continue it.</li>
+        <li>Copy the prompt below and paste it into Gemini.</li>
+        <li>Replace <code>[PASTE YOUR CODE.GS HERE]</code> with your code (<kbd>Ctrl</kbd>+<kbd>V</kbd>), then send it.</li>
+      </ol>
+      <div class="code prompt">
+        <span class="label">Prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt">Copy</button>
+        <pre id="prompt">{{PROMPT}}</pre>
+      </div>
+      <p>Gemini will reply with two blocks of code: the complete updated <code>Code.gs</code> and a new <code>Admin.html</code>.</p>
+      <div class="note"><b>Paste your code, never your data.</b> Code is fine to share with Gemini. Your students' answers are not, so never copy rows from your Sheet into the chat.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Replace Code.gs and add Admin.html</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <p><strong>Code.gs</strong></p>
+      <ol>
+        <li>Copy Gemini's new <code>Code.gs</code>.</li>
+        <li>In Apps Script, click inside <code>Code.gs</code>, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, and paste over your old code.</li>
+        <li>Find the line near the top with <code>TEACHER_EMAIL</code> and put your own district email between the quote marks.</li>
+      </ol>
+      <p><strong>Admin.html</strong></p>
+      <ol>
+        <li>Click the <strong>+</strong> next to <strong>Files</strong> and choose <strong>HTML</strong>.</li>
+        <li>Name it <strong>Admin</strong>, with a capital A.</li>
+        <li>Select the starter code and paste Gemini's <code>Admin.html</code> over it.</li>
+      </ol>
+      <p>Leave <code>Index.html</code> alone. Click <strong>Save</strong> (or press <kbd>Ctrl</kbd>+<kbd>S</kbd>).</p>
+      <div class="note"><b>Check your email address.</b> If <code>TEACHER_EMAIL</code> doesn't exactly match the account you sign in with, you'll be locked out of your own dashboard.</div>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Deploy a new version, not a new deployment</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>Click <strong>Deploy</strong>, then <strong>Manage deployments</strong>.</li>
+        <li>Click the pencil icon to edit your existing deployment.</li>
+        <li>Under <strong>Version</strong>, choose <strong>New version</strong>, and type a description like "Added dashboard."</li>
+        <li>Click <strong>Deploy</strong>. If Google asks you to authorize again, click <strong>Authorize access</strong> and <strong>Allow</strong>.</li>
+      </ol>
+      <div class="note"><b>Why not New deployment?</b> A new deployment makes a brand-new link, and your students would still be on the old one. Editing the deployment you have updates the app behind the link you already shared.</div>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Test it from all three sides</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ul>
+        <li><strong>As the teacher:</strong> open your link with <code>?page=admin</code> added to the end. You should see your dashboard with your test answers. Bookmark it.</li>
+        <li><strong>As someone else:</strong> send the admin link to a colleague. They should see "This page is for the teacher." This proves the privacy check works.</li>
+        <li><strong>As a student:</strong> open the plain link. The form should work exactly like before.</li>
+      </ul>
+      <p>When everything checks out, delete your test rows from the Sheet before your students start.</p>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym"><code>?page=admin</code> still shows the form</div><div class="fix">The link is still running your old code. Deploy a new version (step 5). Also check that the end of your link is exactly <code>?page=admin</code>.</div></div>
+    <div class="snag"><div class="sym">"No HTML file named Admin was found"</div><div class="fix">Rename your new file to <code>Admin</code> (three dots next to the file name, then Rename), or rename it to whatever name Gemini's Code.gs uses.</div></div>
+    <div class="snag"><div class="sym">You see "This page is for the teacher" too</div><div class="fix">Check that <code>TEACHER_EMAIL</code> matches your district email address exactly. If it does, you may be signed in to Chrome with a personal account. Open the link in a window signed in with your district account.</div></div>
+    <div class="snag"><div class="sym">The dashboard says there are no responses</div><div class="fix">Submit a few test answers with the student link, then reload the dashboard.</div></div>
+    <div class="snag"><div class="sym">Students' form stopped working</div><div class="fix">Gemini may have changed the part of Code.gs that saves answers. Paste the error and your Code.gs into Gemini and ask it to fix the form without removing the dashboard.</div></div>
+    <div class="snag"><div class="sym">Any other error message</div><div class="fix">Copy the whole message into Gemini with "I got this error in my Apps Script project. How do I fix it?" and paste in the file it mentions.</div></div>
+  </div>
+
+  <details>
+    <summary>Still stuck? Use the finished code</summary>
+    <div class="inside">
+      <p class="prose">Here's a working version of both files. It expects the Module 1 form from this course. Replace your <code>Code.gs</code>, add <code>Admin.html</code>, put your email in <code>TEACHER_EMAIL</code>, save, and deploy a new version.</p>
+      <div class="code">
+        <span class="label">Code.gs</span>
+        <button class="copy" type="button" data-copy="ref-code">Copy</button>
+        <pre id="ref-code">{{CODE_GS}}</pre>
+      </div>
+      <div class="code">
+        <span class="label">Admin.html</span>
+        <button class="copy" type="button" data-copy="ref-admin">Copy</button>
+        <pre id="ref-admin">{{ADMIN_HTML}}</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>Your <code>?page=admin</code> link shows a dashboard with your test answers.</li>
+    <li>A colleague who opens that link sees the teacher-only message.</li>
+    <li>Your students' plain link still opens the form and saves answers.</li>
+  </ul>
+  <h3>Try this if you have extra time</h3>
+  <p>Ask Gemini to add something to your dashboard, such as: "Add a button that downloads the student cards as a printable page," or "Show the five newest answers at the top." Paste your current Code.gs and Admin.html with the request, then deploy a new version.</p>
+  <p>Up next in Module 3: a brand-new project, a spinning name picker for your interactive panel.</p>
+</section>
+<!-- LESSON:END -->

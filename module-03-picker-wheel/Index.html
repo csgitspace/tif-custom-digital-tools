@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<!-- Index.html is the "face": it draws the wheel, spins it and shows who was picked. -->
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef2f7; color: #1f2937;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px 16px; box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; font-size: 1.2rem; }
+  select, button { font: inherit; padding: 12px 18px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; }
+  button { cursor: pointer; font-weight: 700; }
+  #spin { background: #1a73e8; color: #fff; border: 0; padding: 16px 44px; font-size: 1.5rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  label.check { display: flex; align-items: center; gap: 8px; }
+  label.check input { width: 24px; height: 24px; }
+  .wheel-box { position: relative; }
+  /* The pointer: a triangle at the top of the wheel. */
+  .pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
+             border-left: 22px solid transparent; border-right: 22px solid transparent; border-top: 40px solid #1f2937; z-index: 1; }
+  #winner { font-size: 3rem; font-weight: 800; min-height: 1.2em; text-align: center; }
+  .small { font-size: 1rem; color: #6b7280; }
+  .error { color: #b91c1c; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="controls">
+    <label>Class: <select id="classMenu"></select></label>
+    <label class="check"><input type="checkbox" id="removeAfter"> Remove after picking</label>
+    <button id="reset" type="button">Put everyone back</button>
+  </div>
+
+  <div id="winner">Loading...</div>
+
+  <div class="wheel-box">
+    <div class="pointer"></div>
+    <canvas id="wheel"></canvas>
+  </div>
+
+  <button id="spin" type="button" disabled>Spin</button>
+  <div id="left" class="small"></div>
+
+<script>
+  const COLORS = ['#1a73e8', '#e8710a', '#188038', '#a142f4', '#d93025', '#12b5cb', '#f9ab00', '#e52592'];
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const menu = document.getElementById('classMenu');
+  const spinButton = document.getElementById('spin');
+  const winner = document.getElementById('winner');
+
+  let classes = {};     // every class from the Sheet
+  let names = [];       // names currently on the wheel
+  let rotation = 0;     // how far the wheel is turned, in radians
+  let spinning = false;
+
+  // Ask Code.gs for the class lists when the page opens.
+  google.script.run
+    .withSuccessHandler(function (result) {
+      classes = result;
+      const classNames = Object.keys(classes);
+      if (!classNames.length) {
+        winner.innerHTML = '<span class="error">No names found. Add names to column A of your Sheet, starting in row 2.</span>';
+        return;
+      }
+      classNames.forEach(function (name) { menu.add(new Option(name, name)); });
+      loadClass();
+    })
+    .withFailureHandler(function (err) {
+      winner.innerHTML = '';
+      const msg = document.createElement('span');
+      msg.className = 'error';
+      msg.textContent = err.message || 'Could not load your classes. Reload the page.';
+      winner.appendChild(msg);
+    })
+    .getClasses();
+
+  // Puts the chosen class's names on the wheel.
+  function loadClass() {
+    names = classes[menu.value].slice();   // a copy, so removing names doesn't change the original
+    winner.textContent = '';
+    draw();
+  }
+
+  // Draws the wheel: one colored slice per name, with the name written on it.
+  function draw() {
+    const size = Math.max(240, Math.min(window.innerWidth - 32, window.innerHeight - 260, 700));
+    const scale = window.devicePixelRatio || 1;
+    canvas.style.width = canvas.style.height = size + 'px';
+    canvas.width = canvas.height = size * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    const r = size / 2;
+    const slice = 2 * Math.PI / Math.max(names.length, 1);
+    ctx.clearRect(0, 0, size, size);
+
+    names.forEach(function (name, i) {
+      // Angle 0 is the top of the wheel, where the pointer is.
+      const start = rotation + i * slice - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(r, r);
+      ctx.arc(r, r, r - 4, start, start + slice);
+      ctx.fillStyle = COLORS[i % COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Write the name along the middle of its slice.
+      ctx.save();
+      ctx.translate(r, r);
+      ctx.rotate(start + slice / 2);
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold ' + Math.max(12, Math.min(28, slice * r * 0.45)) + 'px system-ui, sans-serif';
+      ctx.fillText(name.length > 16 ? name.slice(0, 15) + '…' : name, r - 20, 0);
+      ctx.restore();
+    });
+
+    spinButton.disabled = spinning || names.length === 0;
+    menu.disabled = document.getElementById('reset').disabled = spinning;   // no switching classes mid-spin
+    document.getElementById('left').textContent = names.length + (names.length === 1 ? ' name' : ' names') + ' on the wheel';
+  }
+
+  // Picks a name at random, then turns the wheel so that name stops under the pointer.
+  function spin() {
+    if (spinning || !names.length) return;
+    spinning = true;
+    spinButton.disabled = true;
+    winner.textContent = '';
+
+    const slice = 2 * Math.PI / names.length;
+    const pick = Math.floor(Math.random() * names.length);
+    const wobble = (Math.random() - 0.5) * slice * 0.7;          // land somewhere inside the slice, not dead center
+    const target = -(pick + 0.5) * slice + wobble;                // the angle that puts the pick under the pointer
+    const turn = ((target - rotation) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    const from = rotation;
+    const to = rotation + turn + 6 * 2 * Math.PI;                  // plus six full turns for drama
+    const duration = 5000;
+    const startTime = performance.now();
+
+    function frame(now) {
+      const t = Math.min((now - startTime) / duration, 1);
+      rotation = from + (to - from) * (1 - Math.pow(1 - t, 4));   // fast at first, then slows down
+      draw();
+      if (t < 1) return requestAnimationFrame(frame);
+
+      winner.textContent = names[pick] + '!';
+      if (document.getElementById('removeAfter').checked) {
+        // Wait a moment so everyone sees the name, then take it off the wheel.
+        setTimeout(function () { names.splice(pick, 1); spinning = false; draw(); }, 1500);
+      } else {
+        spinning = false;
+        draw();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  spinButton.addEventListener('click', spin);
+  menu.addEventListener('change', loadClass);
+  document.getElementById('reset').addEventListener('click', loadClass);
+  window.addEventListener('resize', draw);
+</script>
+</body>
+</html>

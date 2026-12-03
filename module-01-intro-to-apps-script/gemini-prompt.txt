@@ -1,0 +1,22 @@
+I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu). Please write two files for me: Code.gs and Index.html.
+
+The app is a "Tell Me About Yourself" form for my students. It should ask:
+- Full name (required)
+- What should I call you?
+- Favorite subject (dropdown: English, Math, Science, Social Studies, Art, Music, Physical Education, Other)
+- What do you like to do outside of school?
+- I learn best when... (dropdown: I see it, I hear it, I try it myself, A mix of these)
+- One thing you want me to know about you
+
+Code.gs should:
+- Have a doGet() function that shows the page from the HTML file named "Index".
+- Have a function that saves each submission as a new row in the first sheet of the spreadsheet this script is attached to (use SpreadsheetApp.getActiveSpreadsheet()).
+- Add a header row the first time, if the sheet is empty, with a Timestamp column first.
+
+Index.html should:
+- Be a friendly, mobile-friendly form using only plain HTML, CSS, and JavaScript (no outside libraries).
+- Use google.script.run to send the answers to Code.gs.
+- Disable the Submit button while saving, show a thank-you message when it's done, and include a button to submit another response.
+- Show a clear error message if something goes wrong.
+
+Keep the code simple and add short comments a beginner can follow. Put each file in its own code block and tell me exactly what to name each file.

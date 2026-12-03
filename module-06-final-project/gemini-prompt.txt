@@ -1,0 +1,20 @@
+I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu).
+
+The problem it solves: [ONE SENTENCE FROM YOUR PLAN]
+
+Who uses it: [YOUR ANSWER TO QUESTION 1]
+What they do: [YOUR ANSWER TO QUESTION 2]
+What gets saved: [YOUR ANSWER TO QUESTION 3. These are the columns in the first sheet. Add a header row the first time, with a Timestamp column first.]
+Who can open it: [YOUR ANSWER TO QUESTION 4. If a page is teacher-only, read the teacher emails from a Script Property named TEACHER_EMAILS (comma-separated) instead of putting any email in the code.]
+
+Start with only this: [YOUR ANSWER TO QUESTION 5]. I'll ask for more later, so keep it small.
+
+Please:
+- Use Code.gs and Index.html. [FOR A BIGGER IDEA, LIST YOUR FILES AND WHAT EACH ONE DOES INSTEAD.]
+- Read and save data with SpreadsheetApp.getActiveSpreadsheet(), and use google.script.run to connect the page to Code.gs.
+- Keep anything that should stay secret (answers, other people's data) in Code.gs, never in the page.
+- Use only plain HTML, CSS, and JavaScript (no outside libraries or websites).
+- Make it friendly, mobile-friendly, and big enough to read on a interactive panel, with clear error messages.
+- If anything in my plan is unclear, ask me before you write the code.
+
+Keep the code simple and add short comments a beginner can follow. Give me each file in its own code block with its exact file name.

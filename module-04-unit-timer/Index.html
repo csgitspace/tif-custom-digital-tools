@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<!-- Index.html is the "face": the timer, its buttons, and (pass 2) the settings panel. -->
+<style>
+  :root { --theme: #1E4D8C; --ink: #ffffff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--theme); color: var(--ink); display: flex; flex-direction: column; align-items: center;
+         justify-content: center; gap: 2vh; padding: 24px 16px; text-align: center; transition: background .4s; }
+  body.warning { background: #B42318; --ink: #ffffff; }   /* the last minute */
+  h1 { margin: 0; font-size: clamp(1.2rem, 3vw, 2.4rem); letter-spacing: .08em; text-transform: uppercase; }
+  #time { font-family: Consolas, "Courier New", monospace; font-weight: 700; line-height: 1;
+          font-size: clamp(5rem, 22vw, 18rem); font-variant-numeric: tabular-nums; }
+  #label { font-size: clamp(1.2rem, 3vw, 2.2rem); font-weight: 700; min-height: 1.3em; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  button { font: inherit; font-weight: 700; font-size: clamp(1rem, 2vw, 1.5rem); padding: 12px 24px; border-radius: 999px;
+           border: 2px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; }
+  button.solid, button.chosen { background: var(--ink); color: var(--theme); }
+  body.warning button.solid, body.warning button.chosen { color: #B42318; }
+  .corner { position: fixed; top: 12px; display: flex; gap: 8px; }
+  .corner button { font-size: 1rem; padding: 8px 14px; }
+  .done #time { animation: flash 1s steps(2) 6; }
+  @keyframes flash { 50% { opacity: .2; } }
+  .error { background: #fff; color: #b91c1c; padding: 12px 16px; border-radius: 10px; font-weight: 600; }
+
+  /* PASS 2: the settings panel */
+  #panel { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; padding: 16px; }
+  #panel.open { display: flex; }
+  .sheet { background: #fff; color: #1f2937; border-radius: 16px; padding: 24px; width: min(560px, 100%); max-height: 90vh; overflow: auto; text-align: left; }
+  .sheet h2 { margin: 0 0 12px; }
+  .preset { display: grid; grid-template-columns: 1fr 90px repeat(3, 40px); gap: 6px; margin-bottom: 8px; }
+  .preset input { font: inherit; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 0; }
+  .sheet button { font-size: 1rem; padding: 8px 14px; color: #1f2937; border-color: #cbd5e1; }
+  .preset button { padding: 6px 0; }
+  .sheet button.save { background: var(--theme); border-color: var(--theme); color: #fff; }
+  .sheet .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .sheet .msg { color: #b91c1c; font-weight: 600; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+  <div class="corner" style="left:12px"><button id="fullBtn" type="button">⛶ Full screen</button></div>
+  <div class="corner" style="right:12px"><button id="gearBtn" type="button" title="Change presets">⚙ Presets</button></div>
+
+  <h1 id="title">Loading...</h1>
+  <div id="time">00:00</div>
+  <div id="label"></div>
+  <div class="row" id="presets"></div>
+  <div class="row">
+    <button id="startBtn" class="solid" type="button">Start</button>
+    <button id="pauseBtn" type="button">Pause</button>
+    <button id="resetBtn" type="button">Reset</button>
+  </div>
+
+  <!-- PASS 2: settings panel, opened by the gear button -->
+  <div id="panel" role="dialog" aria-label="Change presets">
+    <div class="sheet">
+      <h2>Presets</h2>
+      <div id="rows"></div>
+      <button id="addBtn" type="button">+ Add a preset</button>
+      <p class="msg" id="panelMsg"></p>
+      <div class="actions">
+        <button id="cancelBtn" type="button">Cancel</button>
+        <button id="saveBtn" class="save" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  let data = { presets: [] };     // settings and presets from the Sheet
+  let chosen = null;              // the preset that's selected
+  let totalMs = 0;                // length of the chosen preset
+  let leftMs = 0;                 // time left when paused
+  let endAt = 0;                  // the clock time when it hits zero, while running
+  let ticker = null;
+  let audio = null;
+
+  const $ = function (id) { return document.getElementById(id); };
+
+  // Ask Code.gs for the settings and presets when the page opens.
+  google.script.run
+    .withSuccessHandler(function (result) {
+      data = result;
+      $('title').textContent = data.title;
+      document.documentElement.style.setProperty('--theme', data.color);
+      document.documentElement.style.setProperty('--ink', isLight(data.color) ? '#13213A' : '#ffffff');
+      drawPresets();
+      if (data.presets.length) choose(data.presets[0]);
+    })
+    .withFailureHandler(showError)
+    .getTimerData();
+
+  function showError(err) {
+    $('title').textContent = '';
+    const box = document.createElement('div');
+    box.className = 'error';
+    box.textContent = err.message || 'Something went wrong. Reload the page.';
+    $('title').appendChild(box);
+  }
+
+  // One button per preset.
+  function drawPresets() {
+    const row = $('presets');
+    row.innerHTML = '';
+    data.presets.forEach(function (p) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = p.name + ' · ' + p.minutes;
+      b.className = chosen && chosen.name === p.name ? 'chosen' : '';
+      b.addEventListener('click', function () { choose(p); });
+      row.appendChild(b);
+    });
+  }
+
+  function choose(p) {
+    stop();
+    chosen = p;
+    totalMs = leftMs = Math.round(p.minutes * 60000);
+    $('label').textContent = p.name;
+    document.body.classList.remove('done', 'warning');
+    drawPresets();
+    show(leftMs);
+  }
+
+  // Count down to a fixed end time, so the timer stays right even if you switch tabs.
+  function start() {
+    if (ticker || leftMs <= 0) return;
+    unlockSound();
+    document.body.classList.remove('done');
+    endAt = Date.now() + leftMs;
+    ticker = setInterval(tick, 200);
+    tick();
+  }
+
+  function tick() {
+    leftMs = Math.max(0, endAt - Date.now());
+    show(leftMs);
+    document.body.classList.toggle('warning', leftMs > 0 && leftMs <= 60000);
+    if (leftMs === 0) {
+      stop();
+      document.body.classList.remove('warning');
+      document.body.classList.add('done');
+      playSound();
+    }
+  }
+
+  function stop() {
+    clearInterval(ticker);
+    ticker = null;
+  }
+
+  function pause() {
+    if (!ticker) return;
+    leftMs = Math.max(0, endAt - Date.now());
+    stop();
+  }
+
+  function reset() {
+    stop();
+    leftMs = totalMs;
+    document.body.classList.remove('done', 'warning');
+    show(leftMs);
+  }
+
+  // Shows time as MM:SS, rounding up so it reads 00:01 until the very end.
+  function show(ms) {
+    const secs = Math.ceil(ms / 1000);
+    $('time').textContent = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+  }
+
+  // Browsers only allow sound after a click, so the Start button turns it on.
+  function unlockSound() {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  }
+
+  // Makes the sound with the browser's built-in audio. No sound files needed.
+  function playSound() {
+    if (!audio || /none/i.test(data.sound)) return;
+    const beep = /beep/i.test(data.sound);
+    const notes = beep ? [880, 880, 880] : [784, 988, 1175];   // three beeps, or a rising chime
+    notes.forEach(function (freq, i) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      const at = audio.currentTime + i * (beep ? 0.35 : 0.25);
+      osc.type = beep ? 'square' : 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.3, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + (beep ? 0.25 : 0.9));
+      osc.connect(gain).connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 1);
+    });
+  }
+
+  // True for light theme colors, so the text switches to dark and stays readable.
+  function isLight(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 170;
+  }
+
+  function fullScreen() {
+    const el = document.documentElement;
+    if (document.fullscreenElement) return document.exitFullscreen();
+    const ask = el.requestFullscreen ? el.requestFullscreen() : null;
+    if (ask && ask.catch) ask.catch(function () { alert('Press F11 to go full screen.'); });
+    else if (!ask) alert('Press F11 to go full screen.');
+  }
+
+  // ---------- PASS 2: the settings panel ----------
+
+  let draft = [];   // the presets being edited, until you click Save
+
+  function openPanel() {
+    draft = data.presets.map(function (p) { return { name: p.name, minutes: p.minutes }; });
+    $('panelMsg').textContent = '';
+    drawRows();
+    $('panel').classList.add('open');
+  }
+
+  function drawRows() {
+    const box = $('rows');
+    box.innerHTML = '';
+    draft.forEach(function (p, i) {
+      const row = document.createElement('div');
+      row.className = 'preset';
+      const name = document.createElement('input');
+      name.value = p.name; name.placeholder = 'Name'; name.setAttribute('aria-label', 'Preset name');
+      name.addEventListener('input', function () { p.name = name.value; });
+      const mins = document.createElement('input');
+      mins.type = 'number'; mins.min = '0.5'; mins.max = '180'; mins.step = '0.5';
+      mins.value = p.minutes; mins.setAttribute('aria-label', 'Minutes');
+      mins.addEventListener('input', function () { p.minutes = mins.value; });
+      row.append(name, mins,
+        smallButton('↑', 'Move up', function () { move(i, -1); }),
+        smallButton('↓', 'Move down', function () { move(i, 1); }),
+        smallButton('✕', 'Delete', function () { draft.splice(i, 1); drawRows(); }));
+      box.appendChild(row);
+    });
+  }
+
+  function smallButton(text, label, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = text; b.title = label; b.setAttribute('aria-label', label);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function move(i, step) {
+    const j = i + step;
+    if (j < 0 || j >= draft.length) return;
+    const item = draft.splice(i, 1)[0];
+    draft.splice(j, 0, item);
+    drawRows();
+  }
+
+  function save() {
+    $('saveBtn').disabled = true;
+    $('saveBtn').textContent = 'Saving...';
+    google.script.run
+      .withSuccessHandler(function (presets) {
+        data.presets = presets;
+        $('panel').classList.remove('open');
+        // Keep the same preset selected if it still exists, picking up any new minutes,
+        // unless the timer is running.
+        const same = chosen && presets.filter(function (p) { return p.name === chosen.name; })[0];
+        if (ticker && same) { chosen = same; drawPresets(); }
+        else if (same) choose(same);
+        else if (presets.length) choose(presets[0]);
+        else drawPresets();
+        done();
+      })
+      .withFailureHandler(function (err) {
+        $('panelMsg').textContent = err.message || 'Could not save. Try again.';
+        done();
+      })
+      .savePresets(draft);
+    function done() { $('saveBtn').disabled = false; $('saveBtn').textContent = 'Save'; }
+  }
+
+  $('startBtn').addEventListener('click', start);
+  $('pauseBtn').addEventListener('click', pause);
+  $('resetBtn').addEventListener('click', reset);
+  $('fullBtn').addEventListener('click', fullScreen);
+  $('gearBtn').addEventListener('click', openPanel);
+  $('addBtn').addEventListener('click', function () { draft.push({ name: '', minutes: 5 }); drawRows(); });
+  $('cancelBtn').addEventListener('click', function () { $('panel').classList.remove('open'); });
+  $('saveBtn').addEventListener('click', save);
+</script>
+</body>
+</html>

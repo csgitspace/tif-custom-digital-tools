@@ -1,0 +1,25 @@
+I'm a teacher building a Google Apps Script web app that is attached to a Google Sheet (I opened Apps Script from the Sheet's Extensions menu). Please write two files for me: Code.gs and Index.html.
+
+The app is a classroom timer for the unit I'm teaching. I'll show it on my interactive panel.
+
+How my Sheet is set up:
+- A tab named "Settings" with "Setting" and "Value" in row 1. The rows below are: Unit title (like "Unit 3: Ecosystems"), Theme color (a hex color like #2E6B4F), and Sound (Chime, Beep, or None).
+- A tab named "Presets" with "Name" and "Minutes" in row 1. Each row below is one preset, like "Warm-up" and 5.
+
+Code.gs should:
+- Have a doGet() function that shows the page from the HTML file named "Index".
+- Have one function that reads the Settings and Presets tabs from the spreadsheet this script is attached to (use SpreadsheetApp.getActiveSpreadsheet()) and returns them together. If a tab is missing, throw an error that says which tab to add.
+
+Index.html should:
+- Load the settings and presets with google.script.run when the page opens.
+- Use the theme color as the background, and show the unit title at the top.
+- Show the time as MM:SS in huge numbers that can be read from the back of the room.
+- Show a button for each preset, plus Start, Pause, and Reset buttons.
+- Count down to a fixed end time (not by adding up seconds), so it stays accurate if I switch tabs.
+- Change to a warning color in the final minute.
+- When it reaches zero, flash and play the sound from the Settings tab using the browser's Web Audio API (no sound files). Start the audio when I click Start, because browsers block sound until you click.
+- Have a full-screen button.
+- Show a clear error message if something goes wrong.
+- Use only plain HTML, CSS, and JavaScript (no outside libraries).
+
+Keep the code simple and add short comments a beginner can follow. Put each file in its own code block and tell me exactly what to name each file.

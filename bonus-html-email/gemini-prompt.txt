@@ -1,0 +1,21 @@
+Write an HTML email for me. I'm an educator in a school district. I'll open your HTML in Chrome, copy it, and paste it into a Gmail message.
+
+What it's for: [WHAT KIND OF EMAIL: a family newsletter, a field trip reminder, a staff announcement, a club update...]
+Who it's going to: [WHO READS IT: families of my 4th graders, my colleagues, the robotics club...]
+What it should say:
+[PASTE YOUR NOTES OR YOUR DRAFT HERE. Bullet points are fine.]
+Button (optional): [BUTTON TEXT] linking to [LINK, like a Google Form or sign-up page]
+Sign it from: [YOUR NAME, GRADE OR ROLE]
+
+Make it email-safe so it looks right in Gmail, Outlook and on phones:
+- One complete HTML file. Use tables for the layout, 600 pixels wide and centered.
+- Put all styling inline (style="..." on each element). Don't use flexbox, grid, CSS variables or JavaScript.
+- Use only fonts every computer has: Arial, Helvetica, sans-serif.
+- Images must use full https:// links, with a width, a height and alt text.
+- Make buttons a link styled as a button inside a table cell, so they work in every email app.
+
+Style it with your district's branding, from your District Brand Kit below. Turn the "top bar" into the email's header, and the "cards" into white content sections:
+
+[PASTE THE PROMPT FROM THE DISTRICT BRAND KIT PAGE HERE]
+
+Keep the writing warm, clear and short, with headings so it's easy to skim. Give me only the HTML, in one code block.

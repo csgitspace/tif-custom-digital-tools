@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+</head>
+<body>
+  <div class="container container-wide">
+    <div id="errorBox" class="alert alert-error hidden"></div>
+
+    <!-- TOP HEADER: Join Link & Controls -->
+    <div class="card host-header">
+      <div>
+        <span class="label-small">STUDENT JOIN LINK</span>
+        <div class="join-link"><?= joinUrl ?></div>
+      </div>
+
+      <div class="host-controls">
+        <button id="toggleBtn" class="btn btn-primary" onclick="handleToggle()">
+          Pause Game
+        </button>
+        <button id="resetBtn" class="btn btn-danger" onclick="handleReset()">
+          Reset Game
+        </button>
+      </div>
+    </div>
+
+    <!-- LIVE LEADERBOARD -->
+    <div class="card">
+      <div class="top-bar">
+        <h2>Live Leaderboard</h2>
+        <span id="statusBadge" class="badge">LIVE</span>
+      </div>
+
+      <div id="leaderboardList" class="leaderboard">
+        <p class="subtitle">Loading teams...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.onload = function() {
+      refreshDashboard();
+      // Update leaderboard every 5 seconds
+      setInterval(refreshDashboard, 5000);
+    };
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function refreshDashboard() {
+      google.script.run
+        .withSuccessHandler(function(data) {
+          clearError();
+          renderDashboard(data);
+        })
+        .withFailureHandler(function(err) {
+          showError(err.message);
+        })
+        .getHostDashboard();
+    }
+
+    function handleToggle() {
+      clearError();
+      const btn = document.getElementById('toggleBtn');
+      btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(data) {
+          btn.disabled = false;
+          renderDashboard(data);
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          showError(err.message);
+        })
+        .toggleGameStatus();
+    }
+
+    function handleReset() {
+      if (!confirm('Are you sure? This will erase all team scores and answer logs, but keep your clues.')) {
+        return;
+      }
+
+      clearError();
+      const btn = document.getElementById('resetBtn');
+      btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(data) {
+          btn.disabled = false;
+          renderDashboard(data);
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          showError(err.message);
+        })
+        .resetGameData();
+    }
+
+    function renderDashboard(data) {
+      const toggleBtn = document.getElementById('toggleBtn');
+      const statusBadge = document.getElementById('statusBadge');
+
+      if (data.isRunning) {
+        toggleBtn.textContent = 'Pause Game';
+        toggleBtn.className = 'btn btn-warn';
+        statusBadge.textContent = 'GAME RUNNING';
+        statusBadge.style.background = '#dcfce7';
+        statusBadge.style.color = '#166534';
+      } else {
+        toggleBtn.textContent = 'Start Game';
+        toggleBtn.className = 'btn btn-primary';
+        statusBadge.textContent = 'PAUSED';
+        statusBadge.style.background = '#fef3c7';
+        statusBadge.style.color = '#92400e';
+      }
+
+      const list = document.getElementById('leaderboardList');
+      if (!data.teams || data.teams.length === 0) {
+        list.innerHTML = '<p class="subtitle">No teams have joined yet.</p>';
+        return;
+      }
+
+      // Find highest score to scale the progress bars proportionally
+      const maxScore = Math.max(10, ...data.teams.map(t => t.score));
+      let html = '';
+
+      data.teams.forEach(function(team, idx) {
+        const barPercent = Math.max(4, Math.round((Math.max(0, team.score) / maxScore) * 100));
+        const isDone = team.clueIndex >= data.totalClues;
+        const progressLabel = isDone
+          ? 'Finished!'
+          : 'Clue ' + (team.clueIndex + 1) + ' of ' + data.totalClues;
+
+        html += `
+          <div class="leader-row">
+            <div class="leader-info">
+              <span class="leader-rank">#${idx + 1}</span>
+              <span class="leader-name">${escapeHtml(team.name)}</span>
+              <span class="leader-progress">${progressLabel}</span>
+              <span class="leader-score">${team.score} pts</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill ${isDone ? 'bar-done' : ''}" style="width: ${barPercent}%;"></div>
+            </div>
+          </div>
+        `;
+      });
+
+      list.innerHTML = html;
+    }
+
+    // Prevents HTML injection from student team names
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

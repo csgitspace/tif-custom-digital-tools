@@ -1,0 +1,23 @@
+I have a Google Apps Script web app attached to a Google Sheet. It's a "Tell Me About Yourself" form: Index.html is the form, and Code.gs saves each answer as a new row in the first sheet. The columns are: Timestamp, Full name, Call me, Favorite subject, Outside of school, I learn best when, One thing to know.
+
+Here is my current Code.gs:
+
+[PASTE YOUR CODE.GS HERE]
+
+Please add a private teacher dashboard to this same app.
+
+Code.gs should:
+- Keep everything the form already does working exactly as it does now.
+- In doGet(e), show a new page from an HTML file named "Admin" when the link ends with ?page=admin. Otherwise show Index, like before.
+- Only show the Admin page if the signed-in person's email (Session.getActiveUser().getEmail()) matches a TEACHER_EMAIL constant at the top of the file. Anyone else should see a short "This page is for the teacher" message.
+- Add a function that reads all the rows from the Sheet and returns a summary for the dashboard. It must check TEACHER_EMAIL too, so a student can't call it. Convert the timestamps to text before returning them.
+
+Admin.html should:
+- Load the summary with google.script.run when the page opens, and show "Loading..." until it arrives.
+- Show the total number of responses.
+- Show a bar chart of favorite subjects and a count of the "I learn best when" answers. Draw the bars with plain HTML and CSS (no chart libraries).
+- Show a card for each student with all their answers, newest first, and a search box that filters the cards by name.
+- Show a friendly message when there are no responses yet, and a clear error message if something goes wrong.
+- Use only plain HTML, CSS, and JavaScript, and look good on a laptop or a interactive panel.
+
+Give me the complete updated Code.gs and the complete Admin.html, each in its own code block. I don't need a new Index.html. Keep the code simple and add short comments a beginner can follow.

@@ -1,0 +1,157 @@
+<!-- Bonus mini-module. course/build.js wraps this in the same page shell (fonts, styles, copy buttons) as Module 1. -->
+<header>
+  <div class="eyebrow">Creating Your Own Custom Digital Tools · Bonus · Do it any time</div>
+  <h1>A Professional HTML Email</h1>
+  <p class="lead">Have Gemini design a polished email in your district's colors, then open it in Chrome and paste it into Gmail. Great for newsletters, reminders and announcements. No Apps Script needed.</p>
+  <div class="meta"><span>About 10 minutes</span><span>Do it any time, before or after any module</span><span>You'll need Gemini, Notepad, Chrome and Gmail</span></div>
+</header>
+
+<!-- LESSON:START -->
+<section aria-labelledby="what">
+  <h2 id="what">What you'll make</h2>
+  <p>A tech-tips newsletter for your teachers, a family update or a staff announcement that looks like it came from a design team: a header in your district's colors with your logo, clear headings, highlighted boxes and a real button. It goes out from your own Gmail, like any other email, and readers can reply to it.</p>
+  <div class="preview">
+    <div class="frame" aria-label="Preview of a finished email">
+      <div class="frame-bar"><span>Gmail</span><span>what readers see</span></div>
+      <div class="mock-form" style="gap:0;padding:0">
+        <div style="background:#1E4D8C;color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center">
+          <span style="width:34px;height:34px;border-radius:50%;background:#fff;flex:none"></span>
+          <span><span style="display:block;font-size:.7em;letter-spacing:.1em;opacity:.85">ERIE 1 BOCES TIF</span><b>Tech Tips for Teachers</b></span>
+        </div>
+        <div style="padding:14px 16px;display:grid;gap:10px">
+          <div>Hello, teachers! Here are this month’s quick wins…</div>
+          <div style="color:#12305A;font-weight:800">Coming up</div>
+          <div style="background:#EAF1F8;border-radius:8px;padding:8px 10px"><b>Tue., Jan. 13:</b> Google Classroom drop-in</div>
+          <div class="btn">Book a coaching session</div>
+        </div>
+      </div>
+    </div>
+    <div class="frame" aria-label="The four tools you'll use">
+      <div class="frame-bar"><span>How it gets there</span><span>four hops</span></div>
+      <div class="mock-form">
+        <div><b>1. Gemini</b> writes the email as HTML</div>
+        <div><b>2. Notepad</b> saves it as a .html file</div>
+        <div><b>3. Chrome</b> opens it, so you can copy the finished look</div>
+        <div><b>4. Gmail</b> sends it, with the look pasted in</div>
+      </div>
+    </div>
+  </div>
+  <p class="caption">Sample email for illustration.</p>
+</section>
+
+<section aria-labelledby="learn-h">
+  <div class="part"><h2 id="learn-h">How it works</h2><span class="time">About 2 minutes</span></div>
+  <h3>Why not just paste the code into Gmail?</h3>
+  <p>HTML is the code behind every web page. If you paste it straight into an email, your readers see a wall of code. But when Chrome <em>opens</em> an HTML file, it shows the finished design. When you copy that finished page, Chrome copies the formatting along with the words, and Gmail keeps it when you paste. That's the whole trick.</p>
+  <h3>Email is pickier than a web page</h3>
+  <p>Email apps like Gmail and Outlook strip out a lot of modern web design. So the prompt asks Gemini for an "email-safe" layout: tables, styles written right on each element, and common fonts. You don't need to understand those rules. They're already in the prompt.</p>
+  <h3>The Brand Kit does the branding</h3>
+  <p>You'll add your District Brand Kit prompt to your request, the same one you can use for any app in this course. Gemini turns your district's colors and logo into an email header, headings and buttons.</p>
+</section>
+
+<section id="build" aria-labelledby="build-h">
+  <div class="part"><h2 id="build-h">Make your email</h2><span class="time">About 8 minutes</span></div>
+  <p>Keep this page open in one tab and do the steps in another. Tick each step off as you finish it.</p>
+
+  <ol class="steps">
+    <li class="step" id="s1">
+      <div class="step-head"><span class="step-num">1</span><h3>Jot down what you want to say</h3><label class="check"><input type="checkbox" id="c1" data-step="s1"> Done</label></div>
+      <p>Bullet points are plenty: the news, the dates, anything you need families or colleagues to do, and a link if there's a form to fill out. Gemini will turn them into friendly sentences.</p>
+      <div class="note"><b>Keep student information out of Gemini.</b> Write "a student in our class won the spelling bee," not their name. You can add names in Gmail after you paste, if you need to.</div>
+    </li>
+
+    <li class="step" id="s2">
+      <div class="step-head"><span class="step-num">2</span><h3>Build your prompt with the Brand Kit</h3><label class="check"><input type="checkbox" id="c2" data-step="s2"> Done</label></div>
+      <ol>
+        <li>Copy the prompt below into a new <a href="https://gemini.google.com" target="_blank" rel="noopener">Gemini</a> chat, but don't send it yet.</li>
+        <li>Fill in each <code>[BRACKETED]</code> part with your notes from step 1.</li>
+        <li>Open the Brand Kit, copy its prompt under "The easy way," and paste it where the template says <code>[PASTE THE PROMPT FROM THE DISTRICT BRAND KIT PAGE HERE]</code>.</li>
+        <li>Send it. Gemini replies with one block of HTML.</li>
+      </ol>
+      <p><button class="btn small" type="button" data-go="style-kit">Open the Brand Kit</button></p>
+      <div class="code prompt">
+        <span class="label">Prompt for Gemini</span>
+        <button class="copy" type="button" data-copy="prompt">Copy</button>
+        <pre id="prompt">{{PROMPT}}</pre>
+      </div>
+    </li>
+
+    <li class="step" id="s3">
+      <div class="step-head"><span class="step-num">3</span><h3>Save the HTML as a file</h3><label class="check"><input type="checkbox" id="c3" data-step="s3"> Done</label></div>
+      <ol>
+        <li>In Gemini, click the copy button on the HTML code block.</li>
+        <li>Open <strong>Notepad</strong> (press the Windows key, type <kbd>Notepad</kbd>, press Enter) and paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+        <li>Choose <span class="path">File › Save as</span>. Pick a folder you'll remember, like Desktop or Documents.</li>
+        <li>Set <strong>Save as type</strong> to <strong>All files (*.*)</strong>, and if you see <strong>Encoding</strong>, choose <strong>UTF-8</strong>.</li>
+        <li>Name it something like <strong>newsletter.html</strong>, ending in <code>.html</code>, and click <strong>Save</strong>.</li>
+      </ol>
+      <div class="note"><b>The ending matters.</b> If the file is saved as <code>newsletter.html.txt</code>, Chrome will show the code instead of the email. "All files" in Save as type prevents that.</div>
+    </li>
+
+    <li class="step" id="s4">
+      <div class="step-head"><span class="step-num">4</span><h3>Open it in Chrome</h3><label class="check"><input type="checkbox" id="c4" data-step="s4"> Done</label></div>
+      <ol>
+        <li>Find your file in File Explorer.</li>
+        <li>Right-click it and choose <span class="path">Open with › Google Chrome</span>. Or drag the file onto an open Chrome window.</li>
+      </ol>
+      <p>You should see your finished email, header and all. Read it over. Want changes? Ask Gemini in the same chat ("Make the header shorter," "Add a section about picture day"), then save over your file and reload Chrome.</p>
+    </li>
+
+    <li class="step" id="s5">
+      <div class="step-head"><span class="step-num">5</span><h3>Copy the finished email</h3><label class="check"><input type="checkbox" id="c5" data-step="s5"> Done</label></div>
+      <ol>
+        <li>Click anywhere on the email in Chrome.</li>
+        <li>Press <kbd>Ctrl</kbd>+<kbd>A</kbd> to select everything, then <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy.</li>
+      </ol>
+      <p>You're copying what you <em>see</em>, not the code. That's why we opened it in Chrome.</p>
+    </li>
+
+    <li class="step" id="s6">
+      <div class="step-head"><span class="step-num">6</span><h3>Paste into Gmail and send a test</h3><label class="check"><input type="checkbox" id="c6" data-step="s6"> Done</label></div>
+      <ol>
+        <li>In Gmail, click <strong>Compose</strong>, then click in the message area and press <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+        <li>Fix any small wording right there in Gmail. The text is still editable.</li>
+        <li>Send it to <strong>yourself</strong> first, and open it on your computer and your phone.</li>
+        <li>Happy with it? Add the real recipients (use BCC for a family list) and send.</li>
+      </ol>
+    </li>
+  </ol>
+</section>
+
+<section aria-labelledby="practice">
+  <h2 id="practice">Want to practice first?</h2>
+  <p>Here's a finished example email. Copy it, and try steps 3 to 6 with it before you make your own. Send it only to yourself.</p>
+  <details>
+    <summary>Show the example email's HTML</summary>
+    <div class="inside">
+      <div class="code">
+        <span class="label">example-email.html</span>
+        <button class="copy" type="button" data-copy="example">Copy</button>
+        <pre id="example">{{EXAMPLE}}</pre>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section aria-labelledby="stuck">
+  <h2 id="stuck">If something goes wrong</h2>
+  <div class="snags">
+    <div class="snag"><div class="sym">Chrome shows code instead of the email</div><div class="fix">The file was saved as a text file. Save again with Save as type <strong>All files</strong> and a name ending in <code>.html</code>.</div></div>
+    <div class="snag"><div class="sym">Odd characters like â€™ instead of apostrophes</div><div class="fix">Save again in Notepad with Encoding set to <strong>UTF-8</strong>, then reload Chrome.</div></div>
+    <div class="snag"><div class="sym">The logo or a picture is missing</div><div class="fix">Images have to live online. Tell Gemini: "Use a full https:// link for every image." Pictures from your computer won't come through.</div></div>
+    <div class="snag"><div class="sym">It looks right in Chrome but plain or squished in Gmail</div><div class="fix">Tell Gemini: "Rebuild this with tables and inline styles only, 600 pixels wide, for Gmail." Save, reopen and copy again.</div></div>
+    <div class="snag"><div class="sym">The button doesn't look like a button</div><div class="fix">Ask Gemini to put the button link inside a table cell with your main color as the background.</div></div>
+    <div class="snag"><div class="sym">Gmail says "[Message clipped]"</div><div class="fix">The email is too long for Gmail to show at once. Ask Gemini to make it shorter, or split it into two emails.</div></div>
+  </div>
+</section>
+
+<section aria-labelledby="wrap">
+  <h2 id="wrap">You're done when</h2>
+  <ul class="done-list">
+    <li>You have a saved <code>.html</code> file that opens as an email in Chrome.</li>
+    <li>You've sent a test to yourself, and it looks right on your phone.</li>
+  </ul>
+  <h3>Try this</h3>
+  <p><strong>Reuse your design.</strong> Next time, open your old <code>.html</code> file in Notepad, copy the code into Gemini, and ask, "Use this same design for a new email," with your new notes. Or, in Gmail, turn on templates (<span class="path">Settings › See all settings › Advanced › Templates</span>), then save your pasted email as a template from the message's <span class="path">⋮ › Templates</span> menu.</p>
+</section>
+<!-- LESSON:END -->

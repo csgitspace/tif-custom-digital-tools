@@ -1,0 +1,856 @@
+<script>
+/* ================= Helpers ================= */
+
+const app = document.getElementById('app');
+let boot = null;      // everything getBootstrap() returned
+let current = '';     // the page being shown, e.g. "module/1"
+
+// Builds an element: h('p', { class: 'muted' }, 'Hello'). Text is always added safely as text.
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => {
+    if (v == null || v === false) return;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  });
+  kids.flat().forEach(k => { if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k))); });
+  return el;
+}
+
+// Calls a function in Code.gs and returns a Promise.
+function run(fn, ...args) {
+  return new Promise((resolve, reject) => google.script.run
+    .withSuccessHandler(resolve)
+    .withFailureHandler(err => reject(new Error((err && err.message) || String(err))))[fn](...args));
+}
+
+// Participants sign in with name and email. This browser remembers the email so they
+// don't have to sign in every visit. (If the browser blocks storage, they just sign in again.)
+const WHO_KEY = 'tifCourseEmail';
+let who = '';
+try { who = localStorage.getItem(WHO_KEY) || ''; } catch (err) { who = ''; }
+function rememberMe(email) { who = email; try { localStorage.setItem(WHO_KEY, email); } catch (err) {} }
+function forgetMe() { who = ''; try { localStorage.removeItem(WHO_KEY); } catch (err) {} }
+
+// Calls a participant function in Code.gs, sending who this is. If the course doesn't
+// recognize the email, it goes back to the sign-in form.
+function call(fn, ...args) {
+  return run(fn, who, ...args).catch(err => {
+    if (/^SIGN_IN/.test(err.message)) {
+      forgetMe();
+      start();
+      throw new Error('Please sign in again.');
+    }
+    throw err;
+  });
+}
+
+function fmtDate(iso) {
+  return iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+}
+function fmtWhen(iso) {
+  return iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+}
+function moduleLabel(n) {
+  const m = boot.modules.find(x => x.number === n);
+  return m ? 'Module ' + n + ': ' + m.title : 'General';
+}
+function loading(text) { app.replaceChildren(h('p', { class: 'loading' }, text || 'Loading…')); }
+function showError(err) {
+  app.replaceChildren(h('div', { class: 'narrow' }, h('div', { class: 'card' },
+    h('h2', {}, 'Something went wrong'), h('p', { class: 'error-box' }, err.message),
+    h('div', { class: 'btn-row', style: 'margin-top:12px' }, h('button', { class: 'btn', 'data-go': 'home' }, 'Back to home')))));
+}
+
+// Runs a button's action, disabling the button and showing any error under the form.
+async function busy(button, errorEl, action) {
+  button.disabled = true;
+  if (errorEl) errorEl.textContent = '';
+  try { await action(); }
+  catch (err) { if (errorEl) errorEl.textContent = err.message; else alert(err.message); }
+  finally { if (button.isConnected) button.disabled = false; }
+}
+
+
+/* ================= Navigation ================= */
+
+function go(route) {
+  google.script.history.push(null, null, route);
+  show(route);
+}
+
+document.addEventListener('click', e => {
+  const link = e.target.closest('[data-go]');
+  if (link) { e.preventDefault(); go(link.dataset.go); return; }
+
+  const copyBtn = e.target.closest('[data-copy], [data-copy-text]');
+  if (copyBtn) copy(copyBtn);
+});
+
+function copy(btn) {
+  const text = btn.dataset.copyText || (document.getElementById(btn.dataset.copy) || {}).textContent || '';
+  const label = btn.querySelector('.copy-label') || btn;
+  const original = label.textContent;
+  const done = msg => { label.textContent = msg; setTimeout(() => { label.textContent = original; }, 1600); };
+  const fallback = () => {
+    const t = h('textarea', {}); t.value = text; document.body.append(t); t.select();
+    try { document.execCommand('copy'); done('Copied'); } catch (err) { done('Press Ctrl+C'); }
+    t.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done('Copied'), fallback);
+  else fallback();
+}
+
+function show(route) {
+  current = route || 'home';
+  const [page, arg, arg2] = current.split('/');
+  document.querySelectorAll('#nav button').forEach(b => {
+    const active = b.dataset.go === page || (page === 'module' && b.dataset.go === 'home') || (page === 'thread' && b.dataset.go === 'discussion');
+    if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  window.scrollTo(0, 0);
+  if (boot.needsSignIn || !boot.me.name || page === 'welcome') return viewWelcome();
+  if (page === 'module') return viewModule(Number(arg));
+  if (page === 'discussion') return viewDiscussion(arg === 'new', Number(arg2) || 0);
+  if (page === 'thread') return viewThread(arg);
+  if (page === 'questions') return viewQuestions();
+  if (page === 'style-kit') return viewStyleKit();
+  if (page === 'admin' && boot.me.isAdmin) return viewAdmin(arg || 'progress');
+  return viewHome();
+}
+
+function updateNav() {
+  const adminBtn = document.getElementById('nav-admin');
+  adminBtn.hidden = !boot.me.isAdmin;
+  adminBtn.replaceChildren('Instructor', boot.openQuestions ? h('span', { class: 'badge' }, boot.openQuestions) : '');
+}
+
+
+/* ================= Welcome landing page ================= */
+
+// Everyone sees this the first time they enter. Afterward it's at "Course welcome" on the home page.
+function viewWelcome() {
+  const signingIn = !!boot.needsSignIn;                 // nobody signed in on this browser yet
+  const firstVisit = signingIn || !boot.me.name;
+  const w = boot.welcome;
+  const video = videoEmbed(w.videoUrl);
+
+  // Sign-in form (name + email, honor system). For someone already signed in, the same card
+  // lets them change their name or email preference, or sign out.
+  const nameIn = h('input', { type: 'text', id: 'my-name', maxlength: 60, placeholder: 'e.g., Dana Rivera' });
+  nameIn.value = boot.me.name;
+  const emailIn = h('input', { type: 'email', id: 'my-email', maxlength: 120, placeholder: 'you@yourdistrict.org' });
+  emailIn.value = boot.me.email;
+  const updatesIn = h('input', { type: 'checkbox', id: 'my-updates', style: 'width:18px;height:18px;accent-color:var(--brand)' });
+  updatesIn.checked = boot.me.emailUpdates;
+  const err = h('p', { class: 'form-error' });
+  const save = h('button', { class: 'btn primary', type: 'submit' }, firstVisit ? 'Enter the course →' : 'Save my details');
+  const saved = h('span', { class: 'small muted' });
+  const signOut = h('button', { class: 'btn small ghost', type: 'button', onclick: () => { forgetMe(); start(); } }, 'Not you? Sign out');
+  const enter = h('form', { class: 'card enter-card', onsubmit: e => {
+    e.preventDefault();
+    busy(save, err, async () => {
+      if (signingIn) {
+        rememberMe(await run('signIn', nameIn.value, emailIn.value, updatesIn.checked));
+        boot = await call('getBootstrap');
+        updateNav();
+        go('home');
+      } else {
+        const me = await call('saveMyProfile', nameIn.value, updatesIn.checked);
+        Object.assign(boot.me, me);
+        if (firstVisit) go('home'); else saved.textContent = 'Saved.';
+      }
+    });
+  } },
+    h('h2', {}, firstVisit ? 'Ready to start?' : 'Welcome back, ' + boot.me.name),
+    firstVisit ? h('p', { class: 'muted', style: 'margin-top:0' }, 'Enter your name and email to sign in. Already started on another computer? Use the same email and your progress comes with you.') : '',
+    h('label', { class: 'field', for: nameIn.id }, h('span', {}, 'Your name (shown on the discussion board)'), nameIn),
+    signingIn
+      ? h('label', { class: 'field', for: emailIn.id }, h('span', {}, 'Your email'), emailIn)
+      : h('p', { class: 'small muted', style: 'margin:0 0 12px' }, 'Signed in as ' + boot.me.email + '. ', boot.me.signedInByEmail ? signOut : ''),
+    h('label', { for: updatesIn.id, style: 'display:flex;gap:10px;align-items:center;margin:0 0 16px;font-size:15px' },
+      updatesIn, 'Email me course announcements, like when a new module opens'),
+    h('div', { class: 'btn-row' }, save,
+      firstVisit ? '' : h('button', { class: 'btn', type: 'button', 'data-go': 'home' }, 'Go to my modules →'), saved),
+    err);
+
+  const steps = [
+    ['Watch', 'A short video walks you through each module.'],
+    ['Build', 'Gemini writes the code. You paste it in and deploy.'],
+    ['Ask', 'Stuck? Send ' + boot.course.instructor + ' a private question from any module.'],
+    ['Share', 'Show what you made on the discussion board.']
+  ];
+
+  app.replaceChildren(
+    h('section', { class: 'landing-hero' },
+      h('img', { src: boot.course.logoUrl, alt: '' }),
+      h('div', { class: 'landing-text' },
+        h('p', { class: 'eyebrow' }, boot.course.school + ' · Self-paced course'),
+        h('h1', {}, boot.course.title),
+        h('p', {}, w.message))),
+    video ? h('div', { class: 'embed landing-video' },
+      h('div', { class: 'embed-head' }, h('b', {}, 'Welcome video')),
+      h('div', { class: 'embed-frame' }, h('iframe', { src: video, title: 'Welcome video', allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: true }))) : '',
+    h('h2', { class: 'section-title' }, 'How it works'),
+    h('div', { class: 'how' }, steps.map((s, i) => h('div', { class: 'how-step' },
+      h('span', { class: 'module-num' }, i + 1), h('h3', {}, s[0]), h('p', {}, s[1])))),
+    h('h2', { class: 'section-title' }, 'Your path through the course'),
+    h('ol', { class: 'roadmap' }, boot.modules.map(m => h('li', {},
+      h('span', { class: 'module-num' }, modNum(m)),
+      h('span', {}, h('b', {}, m.title, modTag(m)),
+        h('small', {}, m.summary + ' About ' + m.minutes + ' minutes.'))))),
+    h('p', { class: 'muted', style: 'margin:8px 0 20px' }, 'Modules unfold one at a time. New modules open as they’re ready, and each one unlocks once you’ve finished the one before it. Finish the required modules to complete the course; the final project is an optional extra for anyone who wants to build their own idea, and the bonus module can be done any time.'),
+    enter);
+  if (firstVisit) nameIn.focus();
+}
+
+
+/* ================= Home ================= */
+
+// A bonus module shows a star instead of a number and is called "Bonus" instead of "Module 7".
+const modNum = m => m.bonus ? '★' : m.number;
+const modName = m => m.bonus ? 'Bonus' : 'Module ' + m.number;
+const modFull = m => m.bonus ? m.title : 'Module ' + m.number + ': ' + m.title;
+const modTag = m => m.bonus ? h('span', { class: 'chip optional' }, 'Any time')
+  : m.optional ? h('span', { class: 'chip optional' }, 'Optional') : '';
+
+function chipFor(m) {
+  const p = boot.progress[m.number];
+  const preview = boot.me.isAdmin && m.lockedBy ? ' (preview)' : '';
+  if (p && p.status === 'complete') return h('span', { class: 'chip done' }, '✓ Complete');
+  if (m.lockedBy === 'notReady') return h('span', { class: 'chip locked' }, '🔒 Coming soon' + preview);
+  if (m.lockedBy === 'previous') return h('span', { class: 'chip locked' }, '🔒 Finish Module ' + (m.number - 1) + ' to unlock' + preview);
+  if (p) return h('span', { class: 'chip started' }, m.steps ? 'In progress · ' + p.steps.length + ' of ' + m.steps + ' steps' : 'In progress');
+  return h('span', { class: 'chip' }, 'Not started');
+}
+
+function viewHome() {
+  // Progress counts only the required modules; the optional final project and bonus modules are extra.
+  const done = m => (boot.progress[m.number] || {}).status === 'complete';
+  const required = boot.modules.filter(m => !m.optional && !m.bonus);
+  const total = required.length;
+  const completed = required.filter(done).length;
+  const next = required.find(m => !m.lockedBy && !done(m));
+  const waiting = required.find(m => !done(m));
+  const project = boot.modules.find(m => m.optional && !m.bonus && !done(m));
+  const pct = total ? Math.round(completed / total * 100) : 0;
+  const finished = h('div', { style: 'display:grid;gap:10px' },
+    h('p', { class: 'meter-label' }, '🎉 You finished the course!'),
+    project && !project.lockedBy ? h('div', { class: 'btn-row' }, h('button', { class: 'btn', 'data-go': 'module/' + project.number },
+      (boot.progress[project.number] ? 'Continue' : 'Try') + ' the optional final project →')) : '');
+
+  const hero = h('section', { class: 'hero' },
+    h('p', { class: 'eyebrow' }, boot.course.school + ' · Self-paced course'),
+    h('h1', {}, 'Welcome, ' + boot.me.name),
+    h('p', {}, 'Build your own classroom tools with Google Apps Script and Gemini. New modules open as they’re ready, and each one takes about 15 minutes. Work at your own pace.'),
+    h('div', { class: 'meter' },
+      h('div', { class: 'meter-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct },
+        h('div', { class: 'meter-fill', style: 'width:' + pct + '%' })),
+      h('span', { class: 'meter-label' }, completed + ' of ' + total + ' modules complete')),
+    next ? h('div', { class: 'btn-row' }, h('button', { class: 'btn', 'data-go': 'module/' + next.number },
+      ((boot.progress[next.number] ? 'Continue' : 'Start') + ' Module ' + next.number + ' →')))
+      : waiting ? h('p', { class: 'meter-label' }, 'You’re caught up! Module ' + waiting.number + ' is coming soon. Watch for an announcement.')
+      : finished);
+
+  const modules = h('div', { class: 'module-list' }, boot.modules.map(m => {
+    const p = boot.progress[m.number];
+    return h('button', { class: 'module-card' + (p && p.status === 'complete' ? ' complete' : ''), type: 'button',
+                         disabled: !m.open, 'data-go': m.open ? 'module/' + m.number : null },
+      h('span', { class: 'module-num' }, modNum(m)),
+      h('span', {}, h('h3', {}, m.title, modTag(m)),
+        h('p', {}, m.summary + ' About ' + m.minutes + ' minutes.')),
+      chipFor(m));
+  }));
+
+  const news = h('div', { class: 'card' }, h('h2', {}, 'Announcements'),
+    boot.announcements.length
+      ? boot.announcements.map(a => h('div', { class: 'announcement' },
+          h('h3', {}, a.title), h('small', {}, fmtDate(a.createdAt)), a.body ? h('p', {}, a.body) : ''))
+      : h('p', { class: 'muted' }, 'Nothing new yet.'));
+
+  const help = h('div', { class: 'card' }, h('h2', {}, 'Need help?'),
+    h('p', { class: 'muted', style: 'margin-top:0' }, 'Ask ' + boot.course.instructor + ' a private question, or talk it over with colleagues on the discussion board.'),
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'btn primary small', 'data-go': 'questions' }, 'Ask ' + boot.course.instructor),
+      h('button', { class: 'btn small', 'data-go': 'discussion' }, 'Discussion board'),
+      h('button', { class: 'btn small ghost', 'data-go': 'welcome' }, 'Course welcome')));
+
+  const kit = h('div', { class: 'card' }, h('h2', {}, 'Your District Brand Kit'),
+    h('p', { class: 'muted', style: 'margin-top:0' }, 'A fill-in-the-blanks Gemini prompt and style file, so your tools match your district’s colors and logo.'),
+    h('button', { class: 'btn small', 'data-go': 'style-kit' }, 'Open the Brand Kit'));
+
+  app.replaceChildren(hero, h('div', { class: 'two-col' },
+    h('div', {}, h('h2', { style: 'margin:0 0 12px;color:var(--dark)' }, 'Modules'), modules),
+    h('div', {}, news, help, kit)));
+}
+
+
+/* ================= Module page ================= */
+
+function videoEmbed(url) {
+  let m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
+  if (m) return 'https://www.youtube.com/embed/' + m[1] + '?rel=0';
+  m = url.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+  if (m) return 'https://drive.google.com/file/d/' + m[1] + '/preview';
+  return '';
+}
+
+function slidesEmbed(url) {
+  let m = url.match(/docs\.google\.com\/presentation\/d\/([\w-]+)/);
+  if (m) return 'https://docs.google.com/presentation/d/' + m[1] + '/embed?start=false&loop=false';
+  m = url.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+  if (m) return 'https://drive.google.com/file/d/' + m[1] + '/preview';
+  // Canva: a share link like canva.com/design/DAF.../abc123/view plays with "?embed" on the end.
+  m = url.match(/canva\.com\/design\/([\w-]+)(?:\/([\w-]+))?\/(?:view|edit|watch)/);
+  if (m) return 'https://www.canva.com/design/' + m[1] + (m[2] ? '/' + m[2] : '') + '/view?embed';
+  return '';
+}
+
+function embedBox(title, url, src, emptyText) {
+  return h('div', { class: 'embed' },
+    h('div', { class: 'embed-head' }, h('b', {}, title),
+      url ? h('a', { href: url, target: '_blank', rel: 'noopener', class: 'small' }, 'Open in a new tab') : ''),
+    src
+      ? h('div', { class: 'embed-frame' }, h('iframe', { src: src, title: title, allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: true }))
+      : h('div', { class: 'embed-empty' }, url
+          ? h('a', { href: url, target: '_blank', rel: 'noopener', class: 'btn' }, 'Open ' + title.toLowerCase())
+          : emptyText));
+}
+
+async function viewModule(number) {
+  loading('Opening module ' + number + '…');
+  let data;
+  try { data = await call('getModule', number); } catch (err) { return showError(err); }
+  if (current !== 'module/' + number) return;   // the user moved on while it loaded
+  const m = data.module;
+  boot.progress[m.number] = data.progress;
+
+  const noVideo = !m.videoUrl && (m.optional || m.bonus);   // these modules don't have a video unless you add one
+  const media = h('div', { class: 'media' + (noVideo ? ' single' : '') },
+    noVideo ? '' : embedBox('Video walkthrough', m.videoUrl, videoEmbed(m.videoUrl), 'The video for this module is on its way.'),
+    embedBox('Slides', m.slidesUrl, slidesEmbed(m.slidesUrl), 'The slides for this module are on their way.'));
+
+  const lesson = h('div', { class: 'lesson card' });
+  if (data.lessonHtml) lesson.innerHTML = data.lessonHtml;   // lesson files are part of this project, not user input
+  else lesson.append(h('div', { class: 'coming-soon' }, h('h2', {}, 'Lesson coming soon'),
+    h('p', { style: 'margin:8px auto 0' }, 'Watch the video and slides above. The written lesson will be posted here.')));
+
+  const progressCard = h('div', { class: 'card' });
+  const steps = [...lesson.querySelectorAll('.check input[data-step]')];
+  drawProgressCard(progressCard, m, steps);
+  wireSteps(m, steps, progressCard);
+
+  app.replaceChildren(
+    h('div', { class: 'page-head' },
+      h('button', { class: 'back', 'data-go': 'home' }, '← All modules'),
+      h('p', { class: 'eyebrow' }, modName(m) + ' · About ' + m.minutes + ' minutes' + (m.published ? '' : ' · Preview (not open to participants yet)')),
+      h('h1', {}, m.title),
+      h('p', {}, m.summary)),
+    media,
+    h('div', { class: 'two-col' },
+      lesson,
+      h('div', { class: 'side-stack' }, progressCard, askCard(m.number, data.questions), discussCard(m.number))));
+}
+
+function wireSteps(m, boxes, progressCard) {
+  let timer = null;
+  const ticked = new Set(boot.progress[m.number].steps);
+  boxes.forEach(box => {
+    const step = box.closest('.step');
+    box.checked = ticked.has(box.dataset.step);
+    if (step) step.classList.toggle('done', box.checked);
+    box.addEventListener('change', () => {
+      if (step) step.classList.toggle('done', box.checked);
+      const list = boxes.filter(b => b.checked).map(b => b.dataset.step);
+      boot.progress[m.number].steps = list;
+      drawProgressCard(progressCard, m, boxes);
+      clearTimeout(timer);
+      timer = setTimeout(() => call('saveSteps', m.number, list).catch(() => {}), 700);
+    });
+  });
+}
+
+function drawProgressCard(card, m, boxes) {
+  const p = boot.progress[m.number];
+  const done = boxes.filter(b => b.checked).length;
+  const err = h('p', { class: 'form-error' });
+  const parts = [h('h2', {}, 'Your progress')];
+  if (boxes.length) parts.push(h('p', { class: 'step-meter', style: 'margin-top:0' }, done + ' of ' + boxes.length + ' build steps checked off'));
+
+  if (p.status === 'complete') {
+    const undo = h('button', { class: 'btn small ghost' }, 'Mark as not complete');
+    undo.addEventListener('click', () => busy(undo, err, async () => {
+      boot.progress[m.number] = await call('setModuleComplete', m.number, false, '');
+      boot = await call('getBootstrap');   // the next module locks again
+      drawProgressCard(card, m, boxes);
+    }));
+    parts.push(h('div', { class: 'complete-box' }, '✓ Completed ' + fmtDate(p.completedAt)));
+    const after = boot.modules.find(x => x.number === m.number + 1);
+    const cheer = text => h('p', { class: 'small', style: 'font-weight:700;color:var(--brand)' }, text);
+    if (m.bonus) parts.push(cheer('🎉 Nice work! Try it on your next newsletter or family update.'));
+    else if (m.optional) parts.push(cheer('🎉 Thanks for building your own tool! Share it on the discussion board.'));
+    else if (after && after.optional) {
+      parts.push(cheer('🎉 You finished the course. Congratulations!'));
+      if (!after.lockedBy) parts.push(h('button', { class: 'btn', 'data-go': 'module/' + after.number }, 'Try the optional final project →'));
+      else parts.push(h('p', { class: 'small muted' }, 'The optional final project is coming soon.'));
+    }
+    else if (after && !after.lockedBy) parts.push(h('button', { class: 'btn primary', 'data-go': 'module/' + after.number }, 'Module ' + after.number + ' is unlocked →'));
+    else if (after) parts.push(h('p', { class: 'small muted' }, 'Module ' + after.number + ' is coming soon. Watch for an announcement!'));
+    else parts.push(cheer('🎉 That’s the whole course. Congratulations!'));
+    if (p.projectUrl) parts.push(h('p', { class: 'small' }, h('a', { href: p.projectUrl, target: '_blank', rel: 'noopener' }, 'Open my project')));
+    parts.push(undo, err);
+  } else {
+    const url = h('input', { type: 'url', id: 'project-url-' + m.number, placeholder: 'https://script.google.com/…' });
+    const finish = h('button', { class: 'btn primary' }, 'Mark module complete');
+    finish.addEventListener('click', () => busy(finish, err, async () => {
+      boot.progress[m.number] = await call('setModuleComplete', m.number, true, url.value);
+      boot = await call('getBootstrap');   // refresh, so the next module unfolds
+      drawProgressCard(card, m, boxes);
+    }));
+    parts.push(h('label', { class: 'field', for: url.id }, h('span', {}, 'Link to your finished project (optional)'), url), finish, err);
+  }
+  card.replaceChildren(...parts);
+}
+
+function questionItem(q, withModule) {
+  return h('div', { class: 'qa' },
+    withModule ? h('p', { class: 'eyebrow', style: 'margin:0 0 4px' }, q.module ? 'Module ' + q.module : 'General') : '',
+    h('div', { class: 'q' }, q.question),
+    h('small', { class: 'muted' }, 'Asked ' + fmtWhen(q.askedAt)),
+    q.reply
+      ? h('div', { class: 'a' }, h('b', {}, boot.course.instructor + ': '), q.reply)
+      : h('div', { class: 'pending' }, 'Waiting for a reply. You’ll get an email when ' + boot.course.instructor + ' answers.'));
+}
+
+function askCard(number, questions) {
+  const box = h('textarea', { id: 'ask-' + number, placeholder: 'What are you stuck on? Paste any error message too.' });
+  const err = h('p', { class: 'form-error' });
+  const list = h('div', {}, questions.map(q => questionItem(q, false)));
+  const send = h('button', { class: 'btn primary small' }, 'Send question');
+  send.addEventListener('click', () => busy(send, err, async () => {
+    const all = await call('askQuestion', number, box.value);
+    box.value = '';
+    list.replaceChildren(...all.filter(q => q.module === number).map(q => questionItem(q, false)));
+  }));
+  return h('div', { class: 'card' },
+    h('h2', {}, 'Ask ' + boot.course.instructor),
+    h('p', { class: 'muted small', style: 'margin-top:0' }, 'Only you and ' + boot.course.instructor + ' can see these.'),
+    h('label', { class: 'field', for: box.id }, h('span', {}, 'Your question'), box), send, err, list);
+}
+
+function discussCard(number) {
+  return h('div', { class: 'card' },
+    h('h2', {}, 'Share with colleagues'),
+    h('p', { class: 'muted small', style: 'margin-top:0' }, 'Show what you built, share a tip, or help someone who’s stuck.'),
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'btn small', 'data-go': 'discussion/new/' + number }, 'Start a discussion'),
+      h('button', { class: 'btn small ghost', 'data-go': 'discussion' }, 'See all')));
+}
+
+
+/* ================= Discussion board ================= */
+
+async function viewDiscussion(startNew, moduleNum) {
+  loading('Loading the discussion board…');
+  let threads;
+  try { threads = await call('listThreads'); } catch (err) { return showError(err); }
+  if (!current.startsWith('discussion')) return;
+
+  const title = h('input', { type: 'text', id: 'thread-title', maxlength: 120, placeholder: 'e.g., My picker wheel for 3rd period' });
+  const topic = h('select', { id: 'thread-module' },
+    h('option', { value: '0' }, 'General'),
+    boot.modules.filter(m => m.open).map(m => h('option', { value: m.number, selected: m.number === moduleNum }, modFull(m))));
+  const body = h('textarea', { id: 'thread-body', placeholder: 'Share what you built, ask the group, or offer a tip.' });
+  const err = h('p', { class: 'form-error' });
+  const post = h('button', { class: 'btn primary' }, 'Post');
+  post.addEventListener('click', () => busy(post, err, async () => {
+    const id = await call('createThread', title.value, body.value, Number(topic.value));
+    go('thread/' + id);
+  }));
+  const form = h('div', { class: 'card', hidden: !startNew },
+    h('h2', {}, 'Start a new discussion'),
+    h('label', { class: 'field', for: title.id }, h('span', {}, 'Title'), title),
+    h('label', { class: 'field', for: topic.id }, h('span', {}, 'Topic'), topic),
+    h('label', { class: 'field', for: body.id }, h('span', {}, 'Message'), body),
+    h('div', { class: 'btn-row' }, post, h('button', { class: 'btn ghost', onclick: () => { form.hidden = true; openBtn.hidden = false; } }, 'Cancel')), err);
+  const openBtn = h('button', { class: 'btn primary', hidden: startNew, onclick: () => { form.hidden = false; openBtn.hidden = true; title.focus(); } }, 'Start a new discussion');
+
+  const list = threads.length
+    ? threads.map(t => h('button', { class: 'thread-row', type: 'button', 'data-go': 'thread/' + t.id },
+        h('h3', {}, t.title),
+        h('p', {}, t.preview),
+        h('div', { class: 'thread-meta' },
+          h('span', { class: 'chip' }, t.module ? 'Module ' + t.module : 'General'),
+          h('span', {}, t.author + ' · ' + fmtDate(t.createdAt)),
+          h('span', {}, t.replies + (t.replies === 1 ? ' reply' : ' replies')))))
+    : [h('div', { class: 'card' }, h('p', { class: 'muted', style: 'margin:0' }, 'No discussions yet. Start the first one!'))];
+
+  app.replaceChildren(h('div', { class: 'narrow' },
+    h('div', { class: 'page-head' },
+      h('h1', {}, 'Discussion board'),
+      h('p', {}, 'A place for everyone in the course to share projects, swap ideas and help each other. Everyone in the course can read these posts. For a private question, use My questions instead.')),
+    h('div', { class: 'btn-row', style: 'margin-bottom:16px' }, openBtn),
+    form, list));
+  if (startNew) title.focus();
+}
+
+function postView(p, isReply) {
+  const hide = p.canHide ? h('button', { class: 'btn small danger' }, 'Remove') : '';
+  if (hide) hide.addEventListener('click', () => {
+    if (!confirm('Remove this post for everyone?')) return;
+    busy(hide, null, async () => { await run('hidePost', p.id); show(current); });
+  });
+  return h('article', { class: 'post' + (isReply ? ' reply' : '') },
+    h('div', { class: 'post-head' }, h('span', {}, h('b', {}, p.author), ' · ' + fmtWhen(p.createdAt)), hide),
+    p.title ? h('h2', { style: 'margin:8px 0 0;font-size:22px;color:var(--dark)' }, p.title) : '',
+    h('p', { class: 'post-body' }, p.body));
+}
+
+async function viewThread(id) {
+  loading('Loading the discussion…');
+  let data;
+  try { data = await call('getThread', id); } catch (err) { return showError(err); }
+  if (current !== 'thread/' + id) return;
+  draw(data);
+
+  function draw(data) {
+    const box = h('textarea', { id: 'reply-body', placeholder: 'Write a reply…' });
+    const err = h('p', { class: 'form-error' });
+    const send = h('button', { class: 'btn primary' }, 'Reply');
+    send.addEventListener('click', () => busy(send, err, async () => draw(await call('replyToThread', id, box.value))));
+    app.replaceChildren(h('div', { class: 'narrow' },
+      h('div', { class: 'page-head' },
+        h('button', { class: 'back', 'data-go': 'discussion' }, '← Discussion board'),
+        h('p', { class: 'eyebrow' }, data.thread.module ? moduleLabel(data.thread.module) : 'General')),
+      postView(data.thread, false),
+      data.replies.map(r => postView(r, true)),
+      h('div', { class: 'card' }, h('label', { class: 'field', for: box.id }, h('span', {}, 'Your reply'), box), send, err)));
+  }
+}
+
+
+/* ================= My questions ================= */
+
+async function viewQuestions() {
+  loading('Loading your questions…');
+  let questions;
+  try { questions = await call('getMyQuestions'); } catch (err) { return showError(err); }
+  if (current !== 'questions') return;
+
+  const topic = h('select', { id: 'q-module' }, h('option', { value: '0' }, 'General question'),
+    boot.modules.filter(m => m.open).map(m => h('option', { value: m.number }, modFull(m))));
+  const box = h('textarea', { id: 'q-text', placeholder: 'What are you stuck on? Paste any error message too.' });
+  const err = h('p', { class: 'form-error' });
+  const list = h('div', {});
+  const draw = qs => list.replaceChildren(...(qs.length ? qs.map(q => questionItem(q, true))
+    : [h('p', { class: 'muted' }, 'You haven’t asked anything yet.')]));
+  draw(questions);
+  const send = h('button', { class: 'btn primary' }, 'Send question');
+  send.addEventListener('click', () => busy(send, err, async () => { draw(await call('askQuestion', Number(topic.value), box.value)); box.value = ''; }));
+
+  app.replaceChildren(h('div', { class: 'narrow' },
+    h('div', { class: 'page-head' }, h('h1', {}, 'My questions'),
+      h('p', {}, 'Private questions for ' + boot.course.instructor + '. Only you and ' + boot.course.instructor + ' can see them, and you’ll get an email when there’s a reply.')),
+    h('div', { class: 'card' },
+      h('label', { class: 'field', for: topic.id }, h('span', {}, 'Topic'), topic),
+      h('label', { class: 'field', for: box.id }, h('span', {}, 'Your question'), box), send, err),
+    h('div', { class: 'card' }, h('h2', {}, 'Questions you’ve asked'), list)));
+}
+
+
+/* ================= Style Kit ================= */
+
+// The Brand Kit: participants type their district's details, and the prompt and style file fill in live.
+function viewStyleKit() {
+  const tpl = document.getElementById('style-kit-template');
+  app.replaceChildren(tpl.content.cloneNode(true));
+  const $ = id => document.getElementById(id);
+  const fields = { district: $('bk-district'), logo: $('bk-logo'), main: $('bk-main'), dark: $('bk-dark'), accent: $('bk-accent') };
+  const KEY = 'tifBrandKit';
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.keys(saved).forEach(k => { if (fields[k] && saved[k]) fields[k].value = saved[k]; }); } catch (err) {}
+
+  const promptSrc = $('bk-prompt-src').textContent;
+  const cssSrc = $('bk-css-src').textContent;
+  const DEFAULTS = { main: '#1E4D8C', dark: '#12305A', accent: '#7FB2DA' };   // the TIF navy
+  const LABELS = { main: 'Main color', dark: 'Darker shade', accent: 'Accent color' };
+  // Accepts "1e4d8c", "#1e4d8c" or "#14c" and returns "#1E4D8C", or '' if it isn't a hex code.
+  const hex = text => {
+    let h = String(text).trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(h)) h = h.split('').map(c => c + c).join('');
+    return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toUpperCase() : '';
+  };
+  const logoIn = () => fields.logo.value.trim();
+  const logo = $('bk-preview-logo');
+  logo.addEventListener('error', () => {
+    logo.hidden = true;
+    $('bk-logo-note').textContent = 'That address didn’t load as an image. Check that it opens just the logo, even in an Incognito window (step 1).';
+  });
+  logo.addEventListener('load', () => { $('bk-logo-note').textContent = 'Your logo loaded. This address will work in your apps.'; });
+
+  const fill = () => {
+    const colors = {}, bad = [];
+    ['main', 'dark', 'accent'].forEach(k => {
+      colors[k] = hex(fields[k].value) || DEFAULTS[k];
+      if (!hex(fields[k].value)) bad.push(LABELS[k]);
+      $('bk-' + k + '-chip').style.background = colors[k];
+    });
+    $('bk-error').textContent = bad.length ? bad.join(', ') + ': type a hex code like #1E4D8C. Until then, the TIF navy is used.' : '';
+    const v = {
+      DISTRICT: fields.district.value.trim() || 'Your District',
+      LOGO: /^https:\/\//.test(logoIn()) ? logoIn() : 'PASTE-YOUR-LOGO-PERMALINK-HERE',
+      MAIN: colors.main, DARK: colors.dark, ACCENT: colors.accent
+    };
+    const put = text => text.replace(/\{\{(DISTRICT|LOGO|MAIN|DARK|ACCENT)\}\}/g, (_, k) => v[k]);
+    $('bk-prompt').textContent = put(promptSrc);
+    $('bk-css').textContent = put(cssSrc);
+    // Live preview
+    $('bk-bar').style.background = v.MAIN;
+    $('bk-preview-district').textContent = v.DISTRICT;
+    $('bk-preview-heading').style.color = v.DARK;
+    $('bk-btn-main').style.background = v.MAIN;
+    $('bk-btn-outline').style.borderColor = v.MAIN;
+    $('bk-btn-outline').style.color = v.MAIN;
+    if (/^https:\/\//.test(logoIn())) {
+      if (logo.getAttribute('src') !== logoIn()) { logo.hidden = false; logo.src = logoIn(); }
+    } else {
+      logo.hidden = true;
+      logo.removeAttribute('src');
+      $('bk-logo-note').textContent = logoIn()
+        ? 'A logo permalink starts with https://. Copy the image address again (step 1).'
+        : 'Paste your logo permalink above to see it here. If it doesn’t appear, the address isn’t a direct, public image link yet.';
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(fields).map(([k, el]) => [k, el.value])))); } catch (err) {}
+  };
+  Object.values(fields).forEach(el => el.addEventListener('input', fill));
+  fill();
+}
+
+
+/* ================= Instructor dashboard ================= */
+
+async function viewAdmin(tab) {
+  loading('Loading the instructor dashboard…');
+  let data;
+  try { data = await run('getAdminData'); } catch (err) { return showError(err); }
+  if (!current.startsWith('admin')) return;
+  drawAdmin(data, tab);
+}
+
+function drawAdmin(data, tab) {
+  const open = data.questions.filter(q => q.status === 'open').length;
+  boot.openQuestions = open;
+  updateNav();
+  const tabs = [['progress', 'Progress'], ['questions', 'Questions' + (open ? ' (' + open + ')' : '')], ['announcements', 'Announcements'], ['content', 'Videos & welcome page']];
+  const body = tab === 'questions' ? adminQuestions(data)
+    : tab === 'announcements' ? adminAnnouncements(data)
+    : tab === 'content' ? adminContent(data)
+    : adminProgress(data);
+  app.replaceChildren(
+    h('div', { class: 'page-head' }, h('h1', {}, 'Instructor dashboard'),
+      h('p', {}, 'Only you can see this page. ', h('a', { href: data.sheetUrl, target: '_blank', rel: 'noopener' }, 'Open the course data Sheet'))),
+    h('div', { class: 'tabs', role: 'tablist' }, tabs.map(([key, label]) =>
+      h('button', { type: 'button', 'aria-current': key === tab ? 'page' : null, 'data-go': 'admin/' + key }, label))),
+    body);
+}
+
+function adminProgress(data) {
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const learners = data.people.filter(p => !p.isAdmin);
+  const byKey = {};
+  data.progress.forEach(p => { byKey[p.email + '|' + p.module] = p; });
+  const released = data.modules.filter(m => m.published);
+  const requiredOpen = released.filter(m => !m.optional && !m.bonus);
+  const finishedAll = learners.filter(p => requiredOpen.length && requiredOpen.every(m => (byKey[p.email + '|' + m.number] || {}).status === 'complete')).length;
+  const projects = data.modules.filter(m => m.optional && !m.bonus).reduce((n, m) =>
+    n + learners.filter(p => (byKey[p.email + '|' + m.number] || {}).status === 'complete').length, 0);
+
+  const tiles = h('div', { class: 'tiles' },
+    tile(learners.length, 'Participants'),
+    tile(learners.filter(p => p.lastSeen && new Date(p.lastSeen).getTime() > weekAgo).length, 'Active in the last 7 days'),
+    tile(finishedAll, 'Caught up on all open modules'),
+    tile(projects, 'Final projects shared'),
+    tile(data.questions.filter(q => q.status === 'open').length, 'Questions waiting for you'));
+
+  const cell = (p, m) => {
+    const rec = byKey[p.email + '|' + m.number];
+    if (!rec) return h('td', { class: 'cell cell-none', title: 'Not started' }, '—');
+    if (rec.status === 'complete') {
+      const mark = h('span', { class: 'cell-done' }, '✓ Done');
+      return h('td', { class: 'cell', title: 'Completed ' + fmtDate(rec.completedAt) },
+        rec.projectUrl ? h('a', { href: rec.projectUrl, target: '_blank', rel: 'noopener' }, mark) : mark);
+    }
+    return h('td', { class: 'cell cell-started', title: 'Started ' + fmtDate(rec.startedAt) },
+      m.steps ? rec.steps.length + '/' + m.steps + ' steps' : 'Started');
+  };
+
+  const table = h('div', { class: 'table-wrap' }, h('table', { class: 'grid' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Participant'), h('th', {}, 'Last active'), data.modules.map(m => h('th', { style: 'text-align:center' }, m.bonus ? 'Bonus' : m.optional ? 'Final project' : 'Module ' + m.number)))),
+    h('tbody', {},
+      learners.length ? learners.map(p => h('tr', {},
+        h('td', {}, h('b', {}, p.name), h('div', { class: 'small muted' }, p.email)),
+        h('td', {}, fmtDate(p.lastSeen)),
+        data.modules.map(m => cell(p, m))))
+      : h('tr', {}, h('td', { colspan: data.modules.length + 2, class: 'muted' }, 'No one has opened the course yet.')),
+      learners.length ? h('tr', {}, h('td', {}, h('b', {}, 'Completed')), h('td', {}),
+        data.modules.map(m => h('td', { class: 'cell' }, h('b', {}, learners.filter(p => (byKey[p.email + '|' + m.number] || {}).status === 'complete').length)))) : '')));
+
+  // Opted-in addresses, ready to paste into Gmail's BCC box.
+  const optedIn = [...new Set(learners.filter(p => p.emailUpdates).map(p => p.contactEmail))];
+  const emailBar = h('div', { class: 'card', style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between' },
+    h('span', {}, h('b', {}, optedIn.length + ' participant' + (optedIn.length === 1 ? '' : 's')), ' signed up for course emails.'),
+    optedIn.length ? h('button', { class: 'btn small', 'data-copy-text': optedIn.join(', ') }, h('span', { class: 'copy-label' }, 'Copy emails for Gmail (paste into BCC)')) : '');
+
+  return h('div', {}, tiles, emailBar, table,
+    h('p', { class: 'small muted' }, '✓ Done links to the project the participant shared, when they shared one. "3/6 steps" shows build steps checked off in the lesson.'));
+}
+
+function tile(value, label) { return h('div', { class: 'tile' }, h('b', {}, value), h('span', {}, label)); }
+
+function adminQuestions(data) {
+  if (!data.questions.length) return h('div', { class: 'card' }, h('p', { class: 'muted', style: 'margin:0' }, 'No questions yet.'));
+  return h('div', {}, data.questions.map(q => {
+    const box = h('textarea', { id: 'reply-' + q.id }); box.value = q.reply || '';
+    const err = h('p', { class: 'form-error' });
+    const send = h('button', { class: 'btn primary small' }, q.reply ? 'Update reply' : 'Send reply');
+    send.addEventListener('click', () => busy(send, err, async () => drawAdmin(await run('answerQuestion', q.id, box.value), 'questions')));
+    return h('div', { class: 'card question-card ' + q.status },
+      h('div', { class: 'post-head' }, h('span', {}, h('b', {}, q.author), ' · ' + (q.module ? 'Module ' + q.module : 'General') + ' · ' + fmtWhen(q.askedAt)),
+        h('span', { class: 'chip ' + (q.status === 'open' ? 'started' : 'done') }, q.status === 'open' ? 'Waiting' : 'Answered')),
+      h('p', { class: 'post-body' }, q.question),
+      h('label', { class: 'field', for: box.id, style: 'margin-top:12px' }, h('span', {}, 'Your reply (emailed to ' + q.author + ')'), box),
+      send, err);
+  }));
+}
+
+function adminAnnouncements(data) {
+  const subscribers = data.people.filter(p => p.emailUpdates).length;
+  const title = h('input', { type: 'text', id: 'ann-title', maxlength: 120, placeholder: 'e.g., Module 2 is open!' });
+  const body = h('textarea', { id: 'ann-body', placeholder: 'Optional details' });
+  const sendEmail = h('input', { type: 'checkbox', id: 'ann-email', style: 'width:18px;height:18px;accent-color:var(--brand)' });
+  sendEmail.checked = subscribers > 0;
+  const err = h('p', { class: 'form-error' });
+  const sent = h('p', { class: 'small', style: 'color:var(--ok);font-weight:700;margin:6px 0 0' });
+  const post = h('button', { class: 'btn primary' }, 'Post announcement');
+  const list = h('div', {});
+  const draw = () => list.replaceChildren(...(boot.announcements.length ? boot.announcements.map(a => {
+    const del = h('button', { class: 'btn small danger' }, 'Delete');
+    del.addEventListener('click', () => { if (confirm('Delete this announcement?')) busy(del, null, async () => { boot.announcements = await run('deleteAnnouncement', a.id); draw(); }); });
+    return h('div', { class: 'announcement' }, h('h3', {}, a.title), h('small', {}, fmtDate(a.createdAt)), a.body ? h('p', {}, a.body) : '', h('div', { style: 'margin-top:6px' }, del));
+  }) : [h('p', { class: 'muted' }, 'No announcements yet.')]));
+  post.addEventListener('click', () => {
+    if (sendEmail.checked && !confirm('Post this and email it to ' + subscribers + ' participant' + (subscribers === 1 ? '' : 's') + '?')) return;
+    sent.textContent = '';
+    busy(post, err, async () => {
+      const res = await run('postAnnouncement', title.value, body.value, sendEmail.checked);
+      boot.announcements = res.announcements;
+      title.value = ''; body.value = ''; draw();
+      sent.textContent = res.emailed ? '✓ Posted and emailed to ' + res.emailed + ' participant' + (res.emailed === 1 ? '' : 's') + '.' : '✓ Posted.';
+    });
+  });
+  draw();
+  return h('div', { class: 'narrow' },
+    h('div', { class: 'card' }, h('h2', {}, 'New announcement'), h('p', { class: 'muted small', style: 'margin-top:0' }, 'Shows on everyone’s home page.'),
+      h('label', { class: 'field', for: title.id }, h('span', {}, 'Title'), title),
+      h('label', { class: 'field', for: body.id }, h('span', {}, 'Message'), body),
+      h('label', { for: sendEmail.id, style: 'display:flex;gap:10px;align-items:center;margin:0 0 14px;font-size:15px' }, sendEmail,
+        'Also email it to the ' + subscribers + ' participant' + (subscribers === 1 ? '' : 's') + ' who signed up for updates'),
+      post, sent, err),
+    h('div', { class: 'card' }, h('h2', {}, 'Posted'), list));
+}
+
+// Instructor tab: paste tutorial video and slide links, set opening dates, and edit the welcome page.
+function adminContent(data) {
+  const status = (url, embed) => !url ? h('span', { class: 'chip locked' }, 'Not added yet')
+    : embed(url) ? h('span', { class: 'chip done' }, '✓ Plays on the page') : h('span', { class: 'chip started' }, 'Shows as a link');
+
+  // Welcome page
+  const wMsg = h('textarea', { id: 'welcome-message', style: 'min-height:140px' }); wMsg.value = data.welcome.message;
+  const wVid = h('input', { type: 'url', id: 'welcome-video', placeholder: 'https://youtu.be/… or a Google Drive link' }); wVid.value = data.welcome.videoUrl;
+  const wErr = h('p', { class: 'form-error' });
+  const wSave = h('button', { class: 'btn primary' }, 'Save welcome page');
+  wSave.addEventListener('click', () => busy(wSave, wErr, async () => {
+    const fresh = await run('updateWelcome', wMsg.value, wVid.value);
+    boot.welcome = fresh.welcome;
+    drawAdmin(fresh, 'content');
+  }));
+  const welcomeCard = h('div', { class: 'card' },
+    h('h2', {}, 'Welcome page'),
+    h('p', { class: 'muted small', style: 'margin-top:0' }, 'Participants see this the first time they enter the course. ',
+      h('button', { class: 'btn small ghost', 'data-go': 'welcome' }, 'Preview it')),
+    h('label', { class: 'field', for: wMsg.id }, h('span', {}, 'Welcome message'), wMsg),
+    h('label', { class: 'field', for: wVid.id }, h('span', {}, 'Welcome video link (optional)'), wVid),
+    status(data.welcome.videoUrl, videoEmbed), ' ', wSave, wErr);
+
+  // One card per module
+  const moduleCards = data.modules.map(m => {
+    const title = h('input', { type: 'text', id: 'title-' + m.number, maxlength: 120 }); title.value = m.title;
+    const summary = h('textarea', { id: 'summary-' + m.number, style: 'min-height:64px' }); summary.value = m.summary;
+    const vid = h('input', { type: 'url', id: 'video-' + m.number, placeholder: 'https://youtu.be/… or a Google Drive link' }); vid.value = m.videoUrl;
+    const sld = h('input', { type: 'url', id: 'slides-' + m.number, placeholder: 'https://docs.google.com/presentation/…' }); sld.value = m.slidesUrl;
+    const box = id => h('input', { type: 'checkbox', id: id, style: 'width:20px;height:20px;accent-color:var(--brand)' });
+    const open = box('open-' + m.number); open.checked = m.published;
+    const announce = box('announce-' + m.number); announce.checked = true;
+    const email = box('email-' + m.number); email.checked = true;
+    // The announcement options only matter when you're opening a module that wasn't open before.
+    const announceRow = h('div', { style: 'display:grid;gap:8px;margin:0 0 14px 30px;font-size:15px', hidden: true },
+      h('label', { for: announce.id, style: 'display:flex;gap:10px;align-items:center' }, announce, 'Post an announcement that it’s open'),
+      h('label', { for: email.id, style: 'display:flex;gap:10px;align-items:center' }, email, 'Also email it to participants who signed up for updates'));
+    open.addEventListener('change', () => { announceRow.hidden = !(open.checked && !m.published); });
+    announce.addEventListener('change', () => { email.disabled = !announce.checked; });
+    const err = h('p', { class: 'form-error' });
+    const save = h('button', { class: 'btn primary small' }, 'Save ' + modName(m));
+    save.addEventListener('click', () => busy(save, err, async () => {
+      drawAdmin(await run('updateModule', m.number, { title: title.value, summary: summary.value,
+        videoUrl: vid.value, slidesUrl: sld.value, published: open.checked,
+        announce: announce.checked, emailAnnouncement: announce.checked && email.checked }), 'content');
+      boot = await call('getBootstrap');   // so the new title and open/closed state show everywhere
+    }));
+    return h('div', { class: 'card' },
+      h('div', { class: 'post-head' }, h('h2', { style: 'margin:0' }, modFull(m)),
+        h('span', { class: 'chip ' + (m.published ? 'done' : 'locked') }, m.published ? '✓ Open to participants' : 'Coming soon (hidden from participants)')),
+      h('div', { class: 'admin-fields', style: 'grid-template-columns:minmax(0, 1fr)' },
+        h('label', { class: 'field', for: title.id }, h('span', {}, 'Title'), title),
+        h('label', { class: 'field', for: summary.id }, h('span', {}, 'Summary (shown on the home page)'), summary)),
+      h('div', { class: 'admin-fields' },
+        h('label', { class: 'field', for: vid.id }, h('span', {}, 'Tutorial video link'), vid, status(m.videoUrl, videoEmbed)),
+        h('label', { class: 'field', for: sld.id }, h('span', {}, 'Slides link'), sld, status(m.slidesUrl, slidesEmbed))),
+      h('label', { for: open.id, style: 'display:flex;gap:10px;align-items:center;margin:4px 0 10px;font-weight:700' }, open,
+        'Open to participants', h('span', { class: 'small muted', style: 'font-weight:400' }, '(they still need to finish the module before it)')),
+      announceRow,
+      h('div', { class: 'btn-row' }, save, h('button', { class: 'btn small ghost', 'data-go': 'module/' + m.number }, 'Preview module')),
+      err);
+  });
+
+  return h('div', {},
+    welcomeCard,
+    h('div', { class: 'card' },
+      h('h2', {}, 'Adding tutorial videos and slides'),
+      h('ul', { style: 'margin:0;padding-left:1.3em;display:grid;gap:6px' },
+        h('li', {}, 'Videos: upload to YouTube (unlisted works) or to Google Drive shared with “Anyone with the link,” then paste the link below. Participants come from many districts, so district-only sharing won’t work.'),
+        h('li', {}, 'Slides: put the deck in Canva or Google Slides, share it as “Anyone with the link can view,” and paste the link.'),
+        h('li', {}, 'Links appear on the module page as soon as you save. No redeploy needed.'),
+        h('li', {}, 'When a module is finished, check “Open to participants” and save. Until then, participants see it as “Coming soon,” and you can still preview it.'))),
+    moduleCards);
+}
+
+
+/* ================= Start ================= */
+
+google.script.history.setChangeHandler(e => { if (boot) show(e.location.hash || 'home'); });
+
+// Loads the course. Also used after signing in or out.
+function start() {
+  loading('Loading the course…');
+  run('getBootstrap', who)
+    .then(data => {
+      boot = data;
+      updateNav();
+      google.script.url.getLocation(loc => show(loc.hash || 'home'));
+    })
+    .catch(err => app.replaceChildren(h('div', { class: 'narrow' }, h('div', { class: 'card' },
+      h('h2', {}, 'The course could not load'), h('p', { class: 'error-box' }, err.message)))));
+}
+
+start();
+</script>

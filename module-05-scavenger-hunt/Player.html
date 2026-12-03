@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Styles') ?>
+</head>
+<body>
+  <div class="container">
+    <!-- Teacher-only shortcut link to the Host screen -->
+    <? if (isTeacher) { ?>
+      <div class="card" style="padding: 16px 24px; display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: 700; color: #1e40af;">Teacher Mode</span>
+        <a href="<?= hostUrl ?>" class="btn btn-primary" style="width: auto; min-height: 44px; padding: 10px 18px; font-size: 18px; margin: 0; text-decoration: none; display: inline-flex; align-items: center;">
+          Open Host Board &rarr;
+        </a>
+      </div>
+    <? } ?>
+
+    <!-- Error banner -->
+    <div id="errorBox" class="alert alert-error hidden"></div>
+
+    <!-- SCREEN 1: JOIN -->
+    <div id="joinScreen" class="card">
+      <h1>Scavenger Hunt</h1>
+      <p class="subtitle">Enter your team name to join the game.</p>
+      <input type="text" id="teamInput" placeholder="e.g. Tigers" autocomplete="off">
+      <button id="joinBtn" class="btn btn-primary" onclick="handleJoin()">Join Game</button>
+    </div>
+
+    <!-- SCREEN 2: ACTIVE CLUE -->
+    <div id="playScreen" class="card hidden">
+      <div class="top-bar">
+        <span id="displayTeam" class="badge">Team</span>
+        <span id="displayScore" class="score-pill">0 pts</span>
+      </div>
+
+      <div id="pausedBanner" class="alert alert-warn hidden">
+        Game is paused by the teacher. Hang tight!
+      </div>
+
+      <div class="clue-meta">
+        <span id="clueProgress">Clue 1 of 1</span>
+        <span id="cluePoints" class="points-tag">+0 pts</span>
+      </div>
+
+      <div id="clueText" class="clue-box">Loading clue...</div>
+
+      <!-- Hint area -->
+      <div id="hintArea" class="hint-box hidden"></div>
+      <button id="hintBtn" class="btn btn-secondary" onclick="handleHint()">
+        Show Hint (-2 pts)
+      </button>
+
+      <!-- Answer form -->
+      <div class="answer-group">
+        <input type="text" id="guessInput" placeholder="Type code word..." autocomplete="off">
+        <button id="submitBtn" class="btn btn-primary" onclick="handleSubmit()">Submit Answer</button>
+      </div>
+
+      <div id="feedbackBox" class="feedback hidden"></div>
+      <button class="btn-link" onclick="leaveTeam()">Switch Team</button>
+    </div>
+
+    <!-- SCREEN 3: FINISHED -->
+    <div id="finishedScreen" class="card hidden" style="text-align:center;">
+      <h1>All Clues Solved!</h1>
+      <p id="finalTeam" class="subtitle"></p>
+      <div id="finalScore" class="big-score">0 pts</div>
+      <p>Great job! Keep an eye on the board for final standings.</p>
+      <button class="btn-link" onclick="leaveTeam()">Switch Team</button>
+    </div>
+  </div>
+
+  <script>
+    let currentTeam = '';
+    let syncTimer = null;
+
+    window.onload = function() {
+      const savedTeam = localStorage.getItem('scavenger_team');
+      if (savedTeam) {
+        currentTeam = savedTeam;
+        syncWithServer();
+        startPolling();
+      }
+    };
+
+    document.getElementById('teamInput').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleJoin();
+    });
+    document.getElementById('guessInput').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') handleSubmit();
+    });
+
+    function showError(msg) {
+      const box = document.getElementById('errorBox');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function clearError() {
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function setButtonsDisabled(disabled) {
+      document.getElementById('joinBtn').disabled = disabled;
+      document.getElementById('submitBtn').disabled = disabled;
+      document.getElementById('hintBtn').disabled = disabled;
+    }
+
+    function handleJoin() {
+      clearError();
+      const name = document.getElementById('teamInput').value.trim();
+      if (!name) {
+        showError('Please enter a team name.');
+        return;
+      }
+
+      setButtonsDisabled(true);
+      google.script.run
+        .withSuccessHandler(function(state) {
+          setButtonsDisabled(false);
+          currentTeam = state.teamName;
+          localStorage.setItem('scavenger_team', currentTeam);
+          renderState(state);
+          startPolling();
+        })
+        .withFailureHandler(function(err) {
+          setButtonsDisabled(false);
+          showError(err.message);
+        })
+        .joinOrSyncTeam(name);
+    }
+
+    function handleSubmit() {
+      clearError();
+      const guess = document.getElementById('guessInput').value.trim();
+      if (!guess) {
+        showError('Please type a code word first.');
+        return;
+      }
+
+      setButtonsDisabled(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          setButtonsDisabled(false);
+          const fb = document.getElementById('feedbackBox');
+          fb.textContent = res.message;
+          fb.className = 'feedback ' + (res.correct ? 'feedback-right' : 'feedback-wrong');
+          fb.classList.remove('hidden');
+
+          if (res.correct) {
+            document.getElementById('guessInput').value = '';
+          }
+          renderState(res.state);
+        })
+        .withFailureHandler(function(err) {
+          setButtonsDisabled(false);
+          showError(err.message);
+        })
+        .submitAnswer(currentTeam, guess);
+    }
+
+    function handleHint() {
+      clearError();
+      setButtonsDisabled(true);
+      google.script.run
+        .withSuccessHandler(function(state) {
+          setButtonsDisabled(false);
+          renderState(state);
+        })
+        .withFailureHandler(function(err) {
+          setButtonsDisabled(false);
+          showError(err.message);
+        })
+        .useHint(currentTeam);
+    }
+
+    function startPolling() {
+      if (syncTimer) clearInterval(syncTimer);
+      syncTimer = setInterval(syncWithServer, 5000);
+    }
+
+    function syncWithServer() {
+      if (!currentTeam) return;
+      google.script.run
+        .withSuccessHandler(function(state) {
+          clearError();
+          renderState(state);
+        })
+        .withFailureHandler(function(err) {
+          if (err.message && err.message.indexOf('not found') !== -1) {
+            leaveTeam();
+          }
+        })
+        .joinOrSyncTeam(currentTeam);
+    }
+
+    function renderState(state) {
+      document.getElementById('joinScreen').classList.add('hidden');
+
+      if (state.isFinished) {
+        document.getElementById('playScreen').classList.add('hidden');
+        document.getElementById('finishedScreen').classList.remove('hidden');
+        document.getElementById('finalTeam').textContent = 'Team: ' + state.teamName;
+        document.getElementById('finalScore').textContent = state.score + ' pts';
+        return;
+      }
+
+      document.getElementById('finishedScreen').classList.add('hidden');
+      document.getElementById('playScreen').classList.remove('hidden');
+
+      document.getElementById('displayTeam').textContent = state.teamName;
+      document.getElementById('displayScore').textContent = state.score + ' pts';
+      document.getElementById('clueProgress').textContent = 'Clue ' + state.clueNumber + ' of ' + state.totalClues;
+      document.getElementById('cluePoints').textContent = '+' + state.points + ' pts';
+      document.getElementById('clueText').textContent = state.clueText;
+
+      const hintArea = document.getElementById('hintArea');
+      const hintBtn = document.getElementById('hintBtn');
+      if (state.hintUsed) {
+        hintArea.textContent = 'Hint: ' + state.hintText;
+        hintArea.classList.remove('hidden');
+        hintBtn.classList.add('hidden');
+      } else {
+        hintArea.classList.add('hidden');
+        hintBtn.classList.remove('hidden');
+      }
+
+      const pausedBanner = document.getElementById('pausedBanner');
+      if (state.isRunning) {
+        pausedBanner.classList.add('hidden');
+        document.getElementById('submitBtn').disabled = false;
+        document.getElementById('hintBtn').disabled = false;
+      } else {
+        pausedBanner.classList.remove('hidden');
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('hintBtn').disabled = true;
+      }
+    }
+
+    function leaveTeam() {
+      localStorage.removeItem('scavenger_team');
+      currentTeam = '';
+      if (syncTimer) clearInterval(syncTimer);
+      document.getElementById('playScreen').classList.add('hidden');
+      document.getElementById('finishedScreen').classList.add('hidden');
+      document.getElementById('feedbackBox').classList.add('hidden');
+      document.getElementById('teamInput').value = '';
+      document.getElementById('joinScreen').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
