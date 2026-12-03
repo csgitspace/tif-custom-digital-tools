@@ -764,3 +764,56 @@ function hidePost(id) {
   });
   return true;
 }
+
+
+/* ============ Daily discussion digest (for the instructor) ============ */
+
+// Emails you a summary of new discussion board posts since the last digest, if there are any.
+// Runs once a day from a time-driven trigger. To turn it on: in the Apps Script editor, click
+// Triggers (the clock icon) › Add Trigger › choose sendDiscussionDigest, "Time-driven",
+// "Day timer", and a time like 7am to 8am › Save. Your own posts are left out.
+function sendDiscussionDigest() {
+  const props = PropertiesService.getScriptProperties();
+  const now = new Date();
+  const since = new Date(props.getProperty('digestSentAt') || now.getTime() - 24 * 60 * 60 * 1000);
+  const admins = adminEmails_().map(function (e) { return String(e).toLowerCase(); });
+
+  const posts = table_('Posts').rows.filter(function (p) { return p.id && p.hidden !== true && String(p.hidden).toUpperCase() !== 'TRUE'; });
+  const titles = {};
+  posts.forEach(function (p) { if (!p.parentId) titles[p.id] = p.title; });
+  const fresh = posts.filter(function (p) {
+    const t = new Date(p.createdAt).getTime();
+    return t > since.getTime() && t <= now.getTime() && admins.indexOf(String(p.email).toLowerCase()) < 0;
+  });
+  props.setProperty('digestSentAt', now.toISOString());
+  if (!fresh.length) return 0;   // a quiet day: no email
+
+  const names = namesByEmail_();
+  const short = function (text, n) { text = String(text || '').replace(/\s+/g, ' ').trim(); return text.length > n ? text.substring(0, n - 1) + '…' : text; };
+  const threads = fresh.filter(function (p) { return !p.parentId; });
+  const replies = fresh.filter(function (p) { return p.parentId; });
+  const lines = [];
+  if (threads.length) {
+    lines.push('NEW THREADS (' + threads.length + ')');
+    threads.forEach(function (p) {
+      lines.push('• "' + p.title + '" by ' + nameOf_(names, p.email) + (p.module ? ' (Module ' + p.module + ')' : ''),
+                 '  ' + short(p.body, 200), '  ' + appUrl_('thread/' + p.id), '');
+    });
+  }
+  if (replies.length) {
+    lines.push('REPLIES (' + replies.length + ')');
+    replies.forEach(function (p) {
+      lines.push('• ' + nameOf_(names, p.email) + ' replied to "' + (titles[p.parentId] || 'a thread') + '"',
+                 '  ' + short(p.body, 160), '  ' + appUrl_('thread/' + p.parentId), '');
+    });
+  }
+  const count = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
+  const summary = [threads.length ? count(threads.length, 'new thread', 'new threads') : '', replies.length ? count(replies.length, 'reply', 'replies') : '']
+    .filter(String).join(', ');
+  notify_(adminEmails_(), '[' + COURSE_TITLE + '] Discussion board: ' + summary,
+    'Here’s what’s new on the discussion board since ' +
+    Utilities.formatDate(since, Session.getScriptTimeZone(), 'EEE, MMM d \'at\' h:mm a') + ':\n\n' +
+    lines.join('\n') + '\nOpen the discussion board: ' + appUrl_('discussion') +
+    '\n\nThis daily digest is sent only on days with new posts.');
+  return fresh.length;
+}
