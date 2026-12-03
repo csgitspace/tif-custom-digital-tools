@@ -26,6 +26,9 @@ const ADMIN_EMAILS = [];
 
 // The TIF logo: shown in the top bar, on the welcome page and in the browser tab.
 const LOGO_URL = 'https://files.smartsites.parentsquare.com/4898/TIFLogo_1796262204.jpg';
+// The browser-tab icon. Apps Script only accepts a .png (or .ico) here, so this is a round PNG copy
+// of the logo (platform/tif-favicon.png), served straight from the public GitHub repo.
+const FAVICON_URL = 'https://raw.githubusercontent.com/csgitspace/tif-custom-digital-tools/main/platform/tif-favicon.png';
 
 const DEFAULT_WELCOME = 'Welcome, integrators! Over five short modules, you will build real classroom tools with ' +
   'Google Apps Script and an AI assistant like Gemini. No programming experience needed. Each module takes about ' +
@@ -68,7 +71,7 @@ function doGet() {
     .setTitle(COURSE_TITLE)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   // The TIF logo in the browser tab. If Google ever refuses the image, the page still loads without it.
-  try { output.setFaviconUrl(LOGO_URL); } catch (err) { /* no favicon */ }
+  try { output.setFaviconUrl(FAVICON_URL); } catch (err) { /* no favicon */ }
   return output;
 }
 
